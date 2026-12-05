@@ -12,7 +12,9 @@ description: Enforces UNDRR Sendai Framework Monitor (SFM) indicator definitions
 * **MUST NOT** automatically map modelled displacement to Indicator `B-1` (directly affected people) without direct empirical eligibility (C-01).
 * **MUST NOT** sum potentially overlapping Target B sub-populations (`B-2`..`B-5`) without an explicit `populationDeduplicationMethod` (C-01).
 * **MUST NOT** conflate physical infrastructure damage (`D-2`..`D-4`) with service disruption (`D-6`..`D-8`) (C-02).
-* **MUST NOT** treat raw counts as normalized per-100,000 indicators without an explicit `populationDenominator` (R-08).
+* **MUST NOT** conflate Target C / DaLA direct physical asset replacement (Damage / stock across `C-2`..`C-6`) with indirect economic flow losses (foregone revenue, production disruption, temporary operating costs) or Build Back Better (BBB) recovery uplift.
+* **MUST NOT** accept standalone 2D binary Earth Observation overlays (`evidenceBasis: "eo_binary_overlay"`) as official Target C financial valuations without multi-class damage grading, calibrated damage ratios, ground-truth validation, and uncertainty bounds.
+* **MUST NOT** treat raw counts as normalized per-100,000 indicators without an explicit `populationDenominator` (R-08), or claim GDP-normalized `C-1` without a positive `gdpDenominator`, currency, and `valuationYear`.
 * **MUST NOT** mark unreviewed modelled estimates as `reportingEligibility: "eligible"` (C-03).
 
 ## Authoritative References & Versions

@@ -14,7 +14,7 @@ const {
 	transformCrs,
 	computeRasterZonalStats,
 } = require("../lib/spatial");
-const { evaluateSeismicFragility, evaluateFloodDamage, evaluateWindDamage } = require("../lib/fragility");
+const { evaluateSeismicFragility, evaluateFloodDamage, evaluateWindDamage, crosswalkDamageScale } = require("../lib/fragility");
 const { evaluateVulnerabilityMatrix } = require("../lib/vulnerability");
 const { generateCapXml, validateCapXml, generateEmergencyBrief, generateVisualSitRepHtml } = require("../lib/cap");
 const { ingestUsgsEarthquakes } = require("../lib/usgs");
@@ -72,6 +72,7 @@ Commands:
   basin-rainfall       Aggregate rainfall forecasts (mm) across catchment polygon/points
   river-discharge      Screen GloFAS / Open-Meteo river discharge (m^3/s)
   fragility            Evaluate GEM/HAZUS structural fragility curves (requires --intensity)
+  damage-scale-crosswalk Crosswalk damage grades across HAZUS, EMS-98, xBD, Copernicus EMS, and UNOSAT
   spatial-join         Perform deterministic spatial exposure join
   geojson-validate     Validate GeoJSON topology, winding, and antimeridian spans
   geometry-repair      Opt-in GeoJSON ring closure & winding repair (--repair)
@@ -143,6 +144,15 @@ async function main() {
 				} else {
 					throw new Error(`Unknown hazard type: ${hazard}`);
 				}
+				console.log(JSON.stringify(result, null, 2));
+				break;
+			}
+
+			case "damage-scale-crosswalk": {
+				if (!options.grade || !options.from || !options.to) {
+					throw new Error("MISSING_REQUIRED_INPUT: --grade <grade> --from <scale> --to <scale> are required.");
+				}
+				const result = crosswalkDamageScale(options.grade, options.from, options.to);
 				console.log(JSON.stringify(result, null, 2));
 				break;
 			}

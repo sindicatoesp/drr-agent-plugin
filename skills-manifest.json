@@ -4,7 +4,7 @@
   "pluginVersion": "1.12.0",
   "mcpServer": "drr-analytics-mcp",
   "mcpProtocolVersion": "2024-11-05",
-  "registeredToolCount": 44,
+  "registeredToolCount": 45,
   "skillCount": 19,
   "safetyTiers": {
     "read_only_analytics": "Pure local deterministic computation, spatial validation, or benchmark verification.",
@@ -163,7 +163,8 @@
         "drr_raster_zonal_stats",
         "drr_spatial_exposure_join",
         "drr_model_registry_list",
-        "drr_fragility_eval"
+        "drr_fragility_eval",
+        "drr_damage_scale_crosswalk"
       ],
       "nonGoalCount": 4,
       "triggerCount": 2,
@@ -256,7 +257,7 @@
         "drr_vulnerability_matrix_calc",
         "drr_delta_schema_validate"
       ],
-      "nonGoalCount": 5,
+      "nonGoalCount": 7,
       "triggerCount": 1,
       "escalationCount": 1
     },
@@ -270,9 +271,10 @@
         "drr_raster_zonal_stats",
         "drr_spatial_exposure_join",
         "drr_fragility_eval",
+        "drr_damage_scale_crosswalk",
         "drr_vulnerability_matrix_calc"
       ],
-      "nonGoalCount": 4,
+      "nonGoalCount": 5,
       "triggerCount": 2,
       "escalationCount": 2
     },
@@ -300,7 +302,7 @@
         "drr_sendai_validate",
         "drr_uncertainty_propagate"
       ],
-      "nonGoalCount": 4,
+      "nonGoalCount": 5,
       "triggerCount": 1,
       "escalationCount": 2
     }

@@ -1,12 +1,12 @@
 # MCP Tools & CLI Technical Reference
 
-Complete technical specification of all **44 MCP tools** provided by `bin/mcp-server.js` and the **44 CLI commands** in `bin/cli.js`.
+Complete technical specification of all **45 MCP tools** provided by `bin/mcp-server.js` and the **45 CLI commands** in `bin/cli.js`.
 
-> **Inventory Note (R-01)**: Historically at baseline commit `1d7600ce5cc50dcdea7b438ccbd59d28282793dd` (`origin/dev`), `bin/mcp-server.js` registered 11 tools (including `drr_delta_docs`) while this reference listed 10. Both `docs/api-reference.md` and `docs/tool-inventory.md` are now reconciled with the full **44-tool** registration source.
+> **Inventory Note (R-01)**: Historically at baseline commit `1d7600ce5cc50dcdea7b438ccbd59d28282793dd` (`origin/dev`), `bin/mcp-server.js` registered 11 tools (including `drr_delta_docs`) while this reference listed 10. Both `docs/api-reference.md` and `docs/tool-inventory.md` are now reconciled with the full **45-tool** registration source.
 
 ---
 
-# Part 1: Model Context Protocol (MCP) Tools (44 Tools)
+# Part 1: Model Context Protocol (MCP) Tools (45 Tools)
 
 ## 1. `drr_gdacs_fetch`
 Ingests and filters active GDACS alerts by severity, hazard type (`EQ`, `TC`, `FL`, `VO`, `DR`), or country, with untrusted feed sanitization (`promptInjectionFlagged`), `sourceIssuedAt`, `retrievedAt`, and `payloadHash`.
@@ -611,16 +611,27 @@ All outputs enforce C-03 `Draft` / `unreviewed` / `ineligible` governance, `sani
 }
 ```
 
+## 45. `drr_damage_scale_crosswalk`
+Crosswalks graded disaster damage states deterministically across `hazus`, `ems98` (D0–D5), `xbd`, `copernicus_ems`, and `unosat` scales with indicative HAZUS damage ratio ranges and EO non-equivalence caveats.
+
+```json
+{
+  "grade": "major-damage",
+  "fromScale": "xbd",
+  "toScale": "ems98"
+}
+```
+
 ---
 
-# Part 2: Command-Line Interface (CLI) Reference (44 Subcommands)
+# Part 2: Command-Line Interface (CLI) Reference (45 Subcommands)
 
 Run `node bin/cli.js --help` (or `drr-tool --help`) for usage.
 
 * **Telemetry & Hydro**: `gdacs`, `adam`, `usgs`, `fdsn-shakemap`, `forecast`, `sensorthings`, `stac-hazard`, `hdx-hapi`, `hdx-search`, `basin-rainfall`, `river-discharge`, `monitor`
 * **Contracts, Registry, Replay & Benchmarks**: `workflow-plan`, `validate-input`, `registry`, `replay-validate`, `benchmark`
 * **Spatial, COD-AB, Overlay & Raster**: `spatial-join`, `infra-overlay`, `osm-infra`, `cod-validate`, `hdx-polygon-pop`, `geojson-validate`, `geometry-repair`, `crs-transform`, `raster-zonal-stats`
-* **Fragility, Vulnerability, Severity & Sendai**: `fragility` *(requires `--intensity`)*, `vulnerability` *(requires `--spatial` and `--intensity`)*, `severity-assess`, `sendai-validate`
+* **Fragility, Vulnerability, Severity & Sendai**: `fragility` *(requires `--intensity`)*, `damage-scale-crosswalk`, `vulnerability` *(requires `--spatial` and `--intensity`)*, `severity-assess`, `sendai-validate`
 * **Taxonomy, Event Identity, SitRep & Gemini AI**: `hazard-crosswalk`, `event-dedup`, `sitrep-reconcile`, `gemini-analyze`
 * **Uncertainty & Appraisal**: `uncertainty`, `eal`, `cba`
 * **CAP & SitRep**: `cap-generate` *(defaults to `--status Draft`)*, `cap-validate`, `sitrep`

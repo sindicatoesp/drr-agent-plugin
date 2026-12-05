@@ -49,7 +49,7 @@ $$\text{MDR} = \sum_{i=0}^{4} P(DS = ds_i) \times \text{DamageFactor}(ds_i)$$
 
 The plugin enforces strict UNDRR Sendai Framework Monitor (SFM) semantic boundaries in `lib/vulnerability.js` and `lib/sendai.js`:
 * **Target B (C-01)**: Modelled housing displacement (`estimatedDisplaced`) is preserved separately from `B-1` directly affected people (`b1DirectlyAffected: null` unless qualified direct evidence is provided) and overlapping `B-1`–`B-5` sub-populations cannot be summed without deduplication methodology.
-* **Target C**: Physical replacement loss (`targetC_DirectEconomicLoss`) explicitly records ISO-4217 currency and `valuationYear`; missing values remain `null` rather than `0`.
+* **Target C & DaLA/PDNA Boundaries**: Direct physical asset stock replacement (`targetC_DirectEconomicLoss`) explicitly records ISO-4217 currency, `valuationYear`, `accountingBasis: "direct_physical_asset_stock_replacement_only"`, and sector disaggregation across `C-2` (agriculture), `C-3` (productive assets), `C-4` (housing), `C-5` (critical infrastructure), and `C-6` (cultural heritage). Indirect economic flow losses (foregone revenue, lost production, temporary operating costs) and Build Back Better (BBB) recovery uplift are kept separate (`null` until assessed via DaLA/PDNA/Jitupasna). GDP normalization (`C-1`) requires an explicit positive `gdpDenominator`. Missing values remain `null` rather than `0`.
 * **Target D (C-02)**: Physical facility damage (`D-2`..`D-4`) and functional service disruption (`D-6`..`D-8`) are stored independently; service interruption can occur without structural collapse and vice versa.
 * **Per-100,000 Normalization & C-03 Governance States**: Relative indicators require an explicit non-zero population denominator (`populationDenominator`). Provenance separates `evidenceBasis` (`modelled` vs `observed` vs `field_reported`), `verificationStatus`, `approvalStatus`, and `reportingEligibility` so human review/approval never mutates `evidenceBasis`.
 
@@ -131,6 +131,8 @@ Because LLM instructions can be ignored under prompt pressure or model drift, `d
 | **XML XXE / DOCTYPE / SSRF blocking** | **Code-Enforced (Hard)** | `lib/security.js`, `lib/config.js` | Rejects `<!DOCTYPE>`/`<!ENTITY>` XML payloads and private/link-local webhook/API hosts. |
 | **Illustrative fragility blocked in production** | **Code-Enforced (Hard)** | `lib/registry.js`, `lib/fragility.js` | Throws error if `mode: "production"` is requested on any `illustrative_baseline` method. |
 | **Sendai displacement ≠ `B-1`; physical damage ≠ service disruption** | **Code-Enforced (Hard)** | `lib/vulnerability.js`, `lib/sendai.js` | Sets `b1DirectlyAffected: null` on modelled outputs and rejects conflated submissions in `validateSendaiSubmission`. |
+| **DaLA stock vs. flow & BBB separation; Target C `C-2`..`C-6`** | **Code-Enforced (Hard)** | `lib/vulnerability.js`, `lib/sendai.js` | Rejects conflated indirect flow losses / BBB uplift (`CONFLATED_DAMAGE_AND_ECONOMIC_LOSS`) and missing GDP denominators (`MISSING_GDP_DENOMINATOR`); disaggregates `C-2`..`C-6`. |
+| **No standalone 2D binary EO financial valuation** | **Code-Enforced (Hard)** | `lib/sendai.js`, `lib/gemini.js`, `lib/fragility.js` | Rejects `evidenceBasis: "eo_binary_overlay"` without multi-class grading, calibration, ground-truth validation, and uncertainty bounds; constrains `damage_photo_screen` to xBD enum + `sensorModalityLimitations`. |
 | **Non-silent SitRep conflict preservation** | **Code-Enforced (Hard)** | `lib/reconcile.js` | Preserves all conflicting source records; never promotes `modelled_estimate` or `media_unverified` as official reporting. |
 | **Prompt-injection detection on external feeds** | **Code-Enforced (Flag) + Prompt-Guided (Compliance)** | `lib/security.js`, `lib/gdacs.js`, `lib/reconcile.js` | Code sanitizes control chars and sets `promptInjectionFlagged: true`; ignoring injected instructions in prose still depends on the host LLM (tested via `evaluateAgentClaimGrounding`). |
 | **Human escalation handoffs (Duty Officer / Hydrologist / Focal Point)** | **Skill-Prompt Only (Advisory)** | `skills/*/SKILL.md` | Instructs the agent when to pause and escalate; cannot physically stop a human or host UI from ignoring the advice outside write-gated tools. |
@@ -138,7 +140,20 @@ Because LLM instructions can be ignored under prompt pressure or model drift, `d
 
 ---
 
-## 11. Authoritative References & Standards
+## 11. Accepted 4-Tier DRR Methodology Alignment
+
+In line with accepted international DRR practice, `drr-agent-plugin` separates capabilities across four complementary tiers by timeline, data availability, and authority:
+
+| Tier | Purpose & Timeline | Accepted Frameworks | Plugin Tools & Scope Boundaries |
+| :--- | :--- | :--- | :--- |
+| **Tier 1: Official Post-Disaster Accounting** | Official budgets, donor mobilization, Sendai Target C *(Weeks–Months)* | **DaLA** (UN-ECLAC / WB), **PDNA** (UN / WB / EU), **BNPB Jitupasna**, **UNDRR SFM & DELTA Resilience** | `drr_sendai_validate`, `drr_delta_schema_validate`, `drr_delta_push_draft_record` (Draft-only), `drr_sitrep_reconcile`. Enforces `C-2`..`C-6` disaggregation and keeps DaLA physical stock Damage separate from economic flow Losses and PDNA Build Back Better (BBB) uplift. |
+| **Tier 2: Rapid Post-Disaster Estimation** | Early emergency financing & triage *(Days–~2 Weeks)* | **World Bank / GFDRR GRADE**, **Copernicus EMS Rapid Mapping**, **UNOSAT / UNITAR** | `grade_rapid_damage_estimation` workflow (`drr_workflow_plan`), `drr_fdsn_shakemap_fetch`, `drr_stac_hazard_fetch`, `drr_vulnerability_matrix_calc`, `drr_uncertainty_propagate`, `drr_damage_scale_crosswalk`. Outputs rapid sector damage estimates with explicit uncertainty bounds (`Draft` / `modelled`). |
+| **Tier 3: Catastrophe & Engineering Risk Modeling** | Pre-disaster risk, EAL/CBA & loss simulation | **FEMA HAZUS**, **GEM OpenQuake**, **CLIMADA**, **OASIS LMF**, **CAPRA** | `drr_fragility_eval`, `drr_damage_scale_crosswalk` (HAZUS ↔ EMS-98), `drr_spatial_exposure_join`, `drr_expected_annual_loss`, `drr_mitigation_cost_benefit`. Embedded curves are `illustrative_baseline` (blocked from `mode: "production"`). To unlock `mode: "production"` with calibrated OpenQuake, CLIMADA, or OASIS LMF curves, register a locally calibrated method in `MODEL_REGISTRY` (`lib/registry.js`) with `productionStatus: "calibrated_local"` (not `"illustrative_baseline"`), explicit units, valid intensity bounds, and empirical validation references. |
+| **Tier 4: AI & Earth Observation (EO) Screening** | Rapid triage, exposure mapping & multi-sensor support | **xBD** 4-class change detection, **SAR** + **LiDAR/DSM** fusion, hybrid ground-truth | `drr_gemini_analyze` (`damage_photo_screen` constrained to xBD classes + `undetermined`, flagging `sensorModalityLimitations`), `drr_stac_hazard_fetch`. Strictly **non-authoritative**: 2D optical binary overlays cannot serve as standalone financial valuations without multi-class grading, calibrated damage ratios, ground-truth validation, and uncertainty bounds. |
+
+---
+
+## 12. Authoritative References & Standards
 * **UNDRR Sendai Framework Monitor**: *Technical Guidance for Monitoring and Reporting on Progress in Achieving the Global Targets of the Sendai Framework (2015–2030)*. [S1]
 * **UNDRR / ISC (2020 & 2025)**: *Hazard Information Profiles (HIPs)* — 2025 revision covering 281 hazards across 8 types. [S2]
 * **Wald et al. (1999)**: *Relationships between Peak Ground Acceleration, Peak Ground Velocity, and Modified Mercalli Intensity in California* (Earthquake Spectra / USGS ShakeMap `wald99`). [S3, S4]

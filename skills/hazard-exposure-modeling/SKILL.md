@@ -28,6 +28,7 @@ description: Execute deterministic spatial joins (antimeridian, hole, CRS, raste
 * `drr_spatial_exposure_join`
 * `drr_model_registry_list`
 * `drr_fragility_eval`
+* `drr_damage_scale_crosswalk`
 
 ## Escalation Conditions
 * Escalate to structural engineer / local model custodian if `mode: "production"` is requested on `illustrative_baseline` curves (tool blocks execution).
