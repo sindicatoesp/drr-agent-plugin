@@ -181,7 +181,7 @@ node -e "const { CONFIG } = require('./lib/config.js'); console.log('Active Conf
 exit /b %errorlevel%
 
 :target_alerts_validate
-node -e "const fs = require('fs'); const f = fs.existsSync('alerts-config.json') ? 'alerts-config.json' : 'alerts-config.example.json'; const c = JSON.parse(fs.readFileSync(f,'utf8')); if (!c.rules || typeof c.rules !== 'object') throw new Error('rules must be an object or array'); const n = Array.isArray(c.rules) ? c.rules.length : Object.keys(c.rules).length; console.log('OK ' + f + ' passed validation: ' + n + ' active rule(s).');"
+node -e "const fs = require('fs'); const f = fs.existsSync('alerts-config.json') ? 'alerts-config.json' : 'alerts-config.example.json'; const c = JSON.parse(fs.readFileSync(f,'utf8')); if (c.rules && typeof c.rules === 'object') { const n = Array.isArray(c.rules) ? c.rules.length : Object.keys(c.rules).length; console.log('OK ' + f + ' passed validation: ' + n + ' active rule(s).'); } else { throw new Error('rules must be an object or array'); }"
 exit /b %errorlevel%
 
 REM ------------------------------------------------------------------------------
