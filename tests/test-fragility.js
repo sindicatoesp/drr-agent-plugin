@@ -1,6 +1,11 @@
 const assert = require("assert");
 const { erf, normalCdf, lognormalCdf } = require("../lib/utils");
-const { evaluateSeismicFragility, evaluateFloodDamage, evaluateWindDamage } = require("../lib/fragility");
+const {
+	evaluateSeismicFragility,
+	evaluateFloodDamage,
+	evaluateWindDamage,
+	crosswalkDamageScale,
+} = require("../lib/fragility");
 
 console.log("Testing Fragility Functions & Mathematical CDFs...");
 
@@ -35,5 +40,25 @@ assert(flood2m.structuralDamageRatio > 0.3 && flood2m.contentDamageRatio > 0.5);
 const cat5 = evaluateWindDamage(260);
 assert.strictEqual(cat5.saffirSimpsonCategory, 5);
 assert(cat5.meanDamageRatio >= 0.9);
+
+// 5. Damage-Scale Crosswalk & EMS-98 mapping
+assert(urmAtHighPga.ems98ApproximateMapping, "evaluateSeismicFragility should attach ems98ApproximateMapping");
+assert(Array.isArray(urmAtHighPga.ems98ApproximateMapping.mappedEms98Grades));
+
+const xbdToEms = crosswalkDamageScale("major-damage", "xbd", "ems98");
+assert.strictEqual(xbdToEms.fromScale, "xbd");
+assert.strictEqual(xbdToEms.toScale, "ems98");
+assert.strictEqual(xbdToEms.primaryMappedGrade, "D3");
+assert.strictEqual(xbdToEms.isOneToOne, false);
+assert.strictEqual(xbdToEms.calibrationStatus, "illustrative_baseline");
+
+const copToHazus = crosswalkDamageScale("destroyed", "copernicus_ems", "hazus");
+assert.strictEqual(copToHazus.primaryMappedGrade, "complete");
+
+const unosatToXbd = crosswalkDamageScale("severe_damage", "unosat", "xbd");
+assert.strictEqual(unosatToXbd.primaryMappedGrade, "major-damage");
+
+assert.throws(() => crosswalkDamageScale("D3", "invalid_scale", "hazus"), /UNSUPPORTED_DAMAGE_SCALE/);
+assert.throws(() => crosswalkDamageScale("D9", "ems98", "hazus"), /UNSUPPORTED_DAMAGE_GRADE/);
 
 console.log("✅ Fragility tests passed!");

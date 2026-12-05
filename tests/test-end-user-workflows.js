@@ -18,7 +18,7 @@ assert.strictEqual(classifyToolActionTier("drr_delta_push_draft_record"), "conse
 assert.strictEqual(classifyToolActionTier("drr_cap_alert_generate_validate"), "reversible");
 assert.strictEqual(classifyToolActionTier("drr_adam_fetch"), "read_only");
 assert.strictEqual(classifyToolActionTier("drr_workflow_plan"), "read_only");
-assert.strictEqual(WORKFLOW_CATALOG.length, 5);
+assert.strictEqual(WORKFLOW_CATALOG.length, 6);
 
 // 2. Goal-to-DAG planning with known location (no redundant clarification)
 const floodPlan = planGoalWorkflow({
@@ -27,7 +27,18 @@ const floodPlan = planGoalWorkflow({
 	availableInputs: { latitude: 7.0, longitude: 100.47 },
 });
 assert.strictEqual(floodPlan.workflowId, "flood_infra_risk_assessment");
+assert.strictEqual(floodPlan.methodologyTier, "tier_3_catastrophe_modeling");
+assert(floodPlan.tierBoundaryCaveat);
 assert.strictEqual(floodPlan.clarificationNeeded, false);
+
+const gradePlan = planGoalWorkflow({
+	goal: "Run a GRADE rapid damage estimation for Cebu earthquake",
+	context: { country: "Philippines", municipality: "Cebu", coordinates: [123.9, 10.3] },
+	availableInputs: { latitude: 10.3, longitude: 123.9 },
+});
+assert.strictEqual(gradePlan.workflowId, "grade_rapid_damage_estimation");
+assert.strictEqual(gradePlan.methodologyTier, "tier_2_rapid_estimation");
+assert(gradePlan.steps.some((s) => s.tool === "drr_uncertainty_propagate"));
 assert.strictEqual(floodPlan.humanApprovalRequired, true);
 assert(floodPlan.steps.some((s) => s.tool === "drr_openmeteo_forecast" && s.status === "ready"));
 assert(floodPlan.steps.some((s) => s.tool === "drr_adam_fetch" && s.actionTier === "read_only"));
@@ -102,7 +113,7 @@ async function runMcpIntegration() {
 
 		send({ jsonrpc: "2.0", id: 3, method: "prompts/list", params: {} });
 		const prompts = await wait(3);
-		assert.strictEqual(prompts.result.prompts.length, 5);
+		assert.strictEqual(prompts.result.prompts.length, 6);
 
 		send({
 			jsonrpc: "2.0",

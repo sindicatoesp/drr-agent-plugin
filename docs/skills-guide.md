@@ -8,7 +8,7 @@ This guide explains how end users—**EOC Duty Officers, Anticipatory Action Lea
 
 Each skill in `skills/<skill-name>/SKILL.md` provides your AI assistant with:
 1. **Domain Methodology & Guardrails** (what is scientifically valid and what is strictly forbidden, such as fabricating flood depths from rainfall or auto-publishing live CAP sirens).
-2. **Exact Tool Orchestration** (which of the **43 deterministic MCP tools** to call instead of letting the LLM guess numbers).
+2. **Exact Tool Orchestration** (which of the **45 deterministic MCP tools** to call instead of letting the LLM guess numbers).
 3. **Escalation & Governance Rules** (when the assistant must stop and ask a human Duty Officer, Hydrologist, or National Focal Point for review or approval).
 
 ### Tips for Effective Prompts
@@ -26,7 +26,7 @@ Each skill in `skills/<skill-name>/SKILL.md` provides your AI assistant with:
 | 1 | [`early-warning-telemetry`](#1-early-warning-telemetry) | EOC Watchstander | Mindanao M6.9 earthquake rapid PGA screening & Dhaka monsoon screening | `drr_usgs_earthquake_fetch`, `drr_gdacs_fetch`, `drr_openmeteo_forecast`, `drr_river_discharge_screen`, `drr_event_match_deduplicate` |
 | 2 | [`gdacs-feed-ingestion`](#2-gdacs-feed-ingestion) | UN OCHA / Regional Analyst | South Pacific (Vanuatu) Category 4 cyclone alert triage & sanitization | `drr_gdacs_fetch`, `drr_hazard_crosswalk`, `drr_event_match_deduplicate`, `drr_spatial_exposure_join` |
 | 3 | [`forecast-based-action-trigger-design`](#3-forecast-based-action-trigger-design) | Anticipatory Action / FbF Lead | Bangladesh Jamuna/Chao Phraya 72h flood financing trigger verification | `drr_openmeteo_forecast`, `drr_basin_rainfall_aggregate`, `drr_river_discharge_screen`, `drr_spatial_exposure_join` |
-| 4 | [`hazard-exposure-modeling`](#4-hazard-exposure-modeling) | GIS / Structural Engineer | Fiji antimeridian cyclone exposure join, GeoJSON repair & seismic fragility | `drr_geojson_validate`, `drr_geometry_repair`, `drr_crs_transform`, `drr_raster_zonal_stats`, `drr_spatial_exposure_join`, `drr_model_registry_list`, `drr_fragility_eval` |
+| 4 | [`hazard-exposure-modeling`](#4-hazard-exposure-modeling) | GIS / Structural Engineer | Fiji antimeridian cyclone exposure join, GeoJSON repair & seismic fragility | `drr_geojson_validate`, `drr_geometry_repair`, `drr_crs_transform`, `drr_raster_zonal_stats`, `drr_spatial_exposure_join`, `drr_model_registry_list`, `drr_fragility_eval`, `drr_damage_scale_crosswalk` |
 | 5 | [`vulnerability-matrix`](#5-vulnerability-matrix) | Rapid PDNA Analyst | Southern Thailand (Yala) 2.2m flood composite loss & facility damage | `drr_input_contract_validate`, `drr_vulnerability_matrix_calc`, `drr_sendai_validate`, `drr_uncertainty_propagate` |
 | 6 | [`oasis-cap-alerting`](#6-oasis-cap-alerting) | EOC Alerting Officer | Sulawesi M7.2 earthquake Draft CAP v1.2 XML & 24h situation brief | `drr_cap_alert_generate_validate`, `drr_cap_publish` |
 | 7 | [`cap-governance-and-approval`](#7-cap-governance-and-approval) | EOC Duty Officer & Security Lead | Sandbox vs. production CAP broadcast gating with HMAC approval token | `drr_cap_alert_generate_validate`, `drr_cap_publish` |
@@ -37,7 +37,7 @@ Each skill in `skills/<skill-name>/SKILL.md` provides your AI assistant with:
 | 12 | [`drr-data-quality-and-provenance`](#12-drr-data-quality-and-provenance) | DRR Data Steward / Auditor | Pre-flight validation, SHA-256 provenance manifest & replay verification | `drr_input_contract_validate`, `drr_source_provenance_manifest`, `drr_model_registry_list`, `drr_assessment_replay_validate`, `drr_uncertainty_propagate` |
 | 13 | [`risk-reduction-options-appraisal`](#13-risk-reduction-options-appraisal) | Municipal Economist / Planner | Coastal flood levee vs. drainage Expected Annual Loss (EAL) & CBA appraisal | `drr_expected_annual_loss`, `drr_mitigation_cost_benefit`, `drr_uncertainty_propagate` |
 | 14 | [`ogc-sensorthings-telemetry`](#14-ogc-sensorthings-telemetry) | Hydro-Met / EOC Sensor Lead | Municipal river-level & private rain gauge ingestion via OGC SensorThings v1.1 | `drr_sensorthings_fetch`, `drr_spatial_exposure_join`, `drr_input_contract_validate`, `drr_source_provenance_manifest` |
-| 15 | [`stac-eo-hazard-grids`](#15-stac-eo-hazard-grids) | EO / GIS Flood Analyst | Copernicus EMS & ICEYE SAR flood depth grid validation & zonal exposure | `drr_stac_hazard_fetch`, `drr_raster_zonal_stats`, `drr_spatial_exposure_join`, `drr_vulnerability_matrix_calc` |
+| 15 | [`stac-eo-hazard-grids`](#15-stac-eo-hazard-grids) | EO / GIS Flood Analyst | Copernicus EMS & ICEYE SAR flood depth grid validation & zonal exposure | `drr_stac_hazard_fetch`, `drr_raster_zonal_stats`, `drr_spatial_exposure_join`, `drr_fragility_eval`, `drr_damage_scale_crosswalk`, `drr_vulnerability_matrix_calc` |
 | 16 | [`fdsn-shakemap-seismic`](#16-fdsn-shakemap-seismic) | National Seismologist / EOC | PHIVOLCS/BMKG FDSN-WS & ShakeMap PGA/PGV/$V_{s30}$ contour/grid ingestion | `drr_fdsn_shakemap_fetch`, `drr_raster_zonal_stats`, `drr_spatial_exposure_join`, `drr_fragility_eval` |
 | 17 | [`critical-infrastructure-overlay`](#17-critical-infrastructure-overlay) | EOC Operations / GIS Lead | Sendai 9-sector critical infrastructure overlay, interim OSM fallback, lifeline cascades & CIP redaction | `drr_critical_infra_overlay`, `drr_osm_critical_infra_fetch`, `drr_spatial_exposure_join`, `drr_delta_fetch_exposure`, `drr_sendai_validate` |
 | 18 | [`hdx-hapi-and-cod-boundaries`](#18-hdx-hapi-and-cod-boundaries) | UN OCHA IM / GIS Officer | HDX HAPI v2 population baseline audit, COD-AB ADM2 reconciliation & polygon population estimate | `drr_hdx_hapi_fetch`, `drr_cod_boundary_validate`, `drr_hdx_polygon_population_estimate`, `drr_geojson_validate`, `drr_geometry_repair`, `drr_delta_fetch_exposure` |
@@ -691,7 +691,7 @@ examples/thailand-flood-scenario/spatial-report.json (flood depth 2.2 m, USD, 20
 ---
 
 ## See Also
-* **[MCP Tools & CLI Reference (`docs/api-reference.md`)](./api-reference.md)** — Full schemas for all 43 MCP tools and 43 CLI subcommands.
+* **[MCP Tools & CLI Reference (`docs/api-reference.md`)](./api-reference.md)** — Full schemas for all 45 MCP tools and 45 CLI subcommands.
 * **[Operational Playbook (`docs/operational-playbook.md`)](./operational-playbook.md)** — Personas, response timelines, and monitoring daemon workflows.
 * **[Scientific Methodology (`docs/methodology.md`)](./methodology.md)** — Equations, applicability bounds, and C-01..C-08 governance standards.
 * **[Authoritative Tool Inventory (`docs/tool-inventory.md`)](./tool-inventory.md)** — Auto-generated tool, CLI, skill, module, and test inventory.

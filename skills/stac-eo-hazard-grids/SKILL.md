@@ -14,6 +14,7 @@ description: Ingests STAC v1.0.0 Earth Observation catalogs (Copernicus EMS, Sen
 * **MUST NOT** fabricate depth values from binary Cloud-Optimized GeoTIFF (COG) assets when no extracted JSON depth grid is provided (`depthStatus: "cog_asset_requires_extraction"`).
 * **MUST NOT** mark cloud-obscured optical imagery (`eo:cloud_cover > maxCloudCover`) as verified `observed` evidence.
 * **MUST NOT** redistribute commercial satellite products with `redistributionAllowed: false` (e.g., proprietary ICEYE/Maxar licenses) in public CAP alerts.
+* **MUST NOT** present 2D binary optical damage overlays as standalone financial valuations without multi-class damage grading (`drr_damage_scale_crosswalk` across xBD/Copernicus/UNOSAT/EMS-98/HAZUS), calibrated damage ratios, ground-truth calibration, and uncertainty bounds.
 
 ## Authoritative References & Versions
 * **STAC Specification v1.0.0** (`https://stacspec.org/`, registered method `telemetry.stac.hazard_grid_v1`).
@@ -28,6 +29,7 @@ description: Ingests STAC v1.0.0 Earth Observation catalogs (Copernicus EMS, Sen
 * `drr_raster_zonal_stats`
 * `drr_spatial_exposure_join`
 * `drr_fragility_eval`
+* `drr_damage_scale_crosswalk`
 * `drr_vulnerability_matrix_calc`
 
 ## Escalation Conditions
