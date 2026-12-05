@@ -80,7 +80,9 @@ if (schemaIssues === 0) pass(`All ${TOOLS.length} MCP tools have valid descripti
 
 // 3. Inventory & skills-manifest freshness (ignore volatile git branch/SHA header lines in CI)
 const stripVolatileGitLines = (md) =>
-	String(md || "").replace(/^- \*\*(?:Git Branch|Reference Baseline Commit \(`origin\/dev`\)|Current HEAD Commit)\*\*:.*$/gm, "");
+	String(md || "")
+		.replace(/\r\n/g, "\n")
+		.replace(/^- \*\*(?:Git Branch|Reference Baseline Commit \(`origin\/dev`\)|Current HEAD Commit)\*\*:.*$/gm, "");
 const expectedInv = stripVolatileGitLines(generateInventoryMarkdown());
 const actualInv = fs.existsSync(path.join(ROOT, "docs", "tool-inventory.md"))
 	? stripVolatileGitLines(fs.readFileSync(path.join(ROOT, "docs", "tool-inventory.md"), "utf8"))
