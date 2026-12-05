@@ -56,7 +56,7 @@ async function run() {
 	send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
 	const listRes = await waitForResponse(2);
 	assert(listRes, "Expected tools/list response");
-	assert.strictEqual(listRes.result.tools.length, 44);
+	assert.strictEqual(listRes.result.tools.length, 45);
 
 	// 3. tools/call: drr_fragility_eval
 	send({
@@ -485,6 +485,14 @@ async function run() {
 	assert.strictEqual(geminiRes.claimCount, 4);
 	assert.strictEqual(geminiRes.depthStatus, "depth_unavailable");
 	assert.strictEqual(geminiRes.governance.status, "Draft");
+
+	const crosswalkRes = await callTool(39, "drr_damage_scale_crosswalk", {
+		grade: "major-damage",
+		fromScale: "xbd",
+		toScale: "ems98",
+	});
+	assert.strictEqual(crosswalkRes.primaryMappedGrade, "D3");
+	assert.strictEqual(crosswalkRes.calibrationStatus, "illustrative_baseline");
 
 	// 10. Error propagation verification for invalid input
 	send({

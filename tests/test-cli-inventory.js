@@ -39,11 +39,12 @@ assert(helpOut.includes("hdx-polygon-pop"), "CLI --help must list hdx-polygon-po
 assert(helpOut.includes("severity-assess"), "CLI --help must list severity-assess");
 assert(helpOut.includes("sitrep-reconcile"), "CLI --help must list sitrep-reconcile");
 assert(helpOut.includes("gemini-analyze"), "CLI --help must list gemini-analyze");
+assert(helpOut.includes("damage-scale-crosswalk"), "CLI --help must list damage-scale-crosswalk");
 assert(helpOut.includes("benchmark"), "CLI --help must list benchmark");
 
 const cliCmds = extractCliCommands();
-assert.strictEqual(TOOLS.length, 44, "MCP server must expose 44 tools");
-assert.strictEqual(cliCmds.length, 44, "CLI must register 44 subcommands");
+assert.strictEqual(TOOLS.length, 45, "MCP server must expose 45 tools");
+assert.strictEqual(cliCmds.length, 45, "CLI must register 45 subcommands");
 
 const invMd = generateInventoryMarkdown();
 for (const tool of TOOLS) {
@@ -56,7 +57,7 @@ for (const cmd of cliCmds) {
 const manifest = generateSkillsManifest();
 assert.strictEqual(manifest.valid, true, `Skills manifest invalid: ${manifest.validationErrors.join("; ")}`);
 assert.strictEqual(manifest.skillCount, 19, "Skills manifest must index 19 skills");
-assert.strictEqual(manifest.registeredToolCount, 44);
+assert.strictEqual(manifest.registeredToolCount, 45);
 const manifestOnDisk = JSON.parse(fs.readFileSync(path.join(ROOT, "skills-manifest.json"), "utf8"));
 assert.strictEqual(manifestOnDisk.skillCount, manifest.skillCount, "skills-manifest.json on disk must stay synced");
 assert.strictEqual(manifestOnDisk.valid, true);
@@ -231,5 +232,11 @@ assert.strictEqual(geminiCliOut.mode, "extract_claims");
 assert.strictEqual(geminiCliOut.claimCount, 4);
 assert.strictEqual(geminiCliOut.depthStatus, "depth_unavailable");
 assert.strictEqual(geminiCliOut.governance.status, "Draft");
+
+const crosswalkCliOut = JSON.parse(
+	runCli(["damage-scale-crosswalk", "--grade", "major-damage", "--from", "xbd", "--to", "ems98"]),
+);
+assert.strictEqual(crosswalkCliOut.primaryMappedGrade, "D3");
+assert.strictEqual(crosswalkCliOut.calibrationStatus, "illustrative_baseline");
 
 console.log("✅ CLI subcommands & programmatic inventory tests passed!");

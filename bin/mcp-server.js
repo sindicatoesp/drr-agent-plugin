@@ -10,7 +10,7 @@ const path = require("path");
 const { ingestGdacsAlerts } = require("../lib/gdacs");
 const { ingestAdamFeed, fetchAdamCollections, ADAM_COLLECTIONS } = require("../lib/adam");
 const { spatialExposureJoin, validateGeoJson, repairGeoJsonGeometry, transformCrs, computeRasterZonalStats } = require("../lib/spatial");
-const { evaluateSeismicFragility, evaluateFloodDamage, evaluateWindDamage } = require("../lib/fragility");
+const { evaluateSeismicFragility, evaluateFloodDamage, evaluateWindDamage, crosswalkDamageScale } = require("../lib/fragility");
 const { evaluateVulnerabilityMatrix } = require("../lib/vulnerability");
 const { generateCapXml, validateCapXml, prepareCapPublication, generateEmergencyBrief } = require("../lib/cap");
 const { ingestUsgsEarthquakes } = require("../lib/usgs");
@@ -265,6 +265,31 @@ const TOOLS = [
 					type: "string",
 					enum: ["exploratory", "production"],
 					description: "Execution mode; production blocks uncalibrated illustrative baseline curves",
+				},
+			},
+		},
+	},
+	{
+		name: "drr_damage_scale_crosswalk",
+		description:
+			"Crosswalk graded disaster damage states across HAZUS, EMS-98 (D0-D5), xBD, Copernicus EMS, and UNOSAT scales with indicative damage ratio ranges and EO caveats.",
+		inputSchema: {
+			type: "object",
+			required: ["grade", "fromScale", "toScale"],
+			properties: {
+				grade: {
+					type: "string",
+					description: "Source damage grade (e.g. 'extensive', 'D3', 'major-damage', 'damaged', 'severe_damage')",
+				},
+				fromScale: {
+					type: "string",
+					enum: ["hazus", "ems98", "xbd", "copernicus_ems", "unosat"],
+					description: "Source damage grading scale",
+				},
+				toScale: {
+					type: "string",
+					enum: ["hazus", "ems98", "xbd", "copernicus_ems", "unosat"],
+					description: "Target damage grading scale",
 				},
 			},
 		},
@@ -1791,6 +1816,10 @@ async function handleToolCall(name, args) {
 				return evaluateWindDamage(args.intensity, opts);
 			}
 			throw new Error(`Unsupported hazard type: ${args.hazardType}`);
+		}
+
+		case "drr_damage_scale_crosswalk": {
+			return crosswalkDamageScale(args.grade, args.fromScale, args.toScale);
 		}
 
 		case "drr_vulnerability_matrix_calc": {

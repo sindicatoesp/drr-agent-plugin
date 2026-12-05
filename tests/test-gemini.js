@@ -135,9 +135,31 @@ async function runTests() {
 	assert.strictEqual(photoResult.mode, "damage_photo_screen");
 	assert.deepStrictEqual(photoResult.affectedSectors, ["transportation", "health"]);
 	assert(photoResult.warnings.some((w) => /invalid_custom_sector/i.test(w)));
+	assert(photoResult.warnings.some((w) => /normalized to 'undetermined'/i.test(w)));
+	assert.strictEqual(photoResult.preliminaryDamageGrade, "undetermined");
+	assert.strictEqual(photoResult.damageGradeScale, "xbd");
+	assert.strictEqual(photoResult.damageScaleCrosswalk, null);
+	assert.strictEqual(photoResult.sensorModalityLimitations.modality, "2d_optical_only");
+	assert.strictEqual(photoResult.sensorModalityLimitations.standaloneFinancialValuationPermitted, false);
 	assert.strictEqual(photoResult.preliminaryVisualScreeningOnly, true);
 	assert.strictEqual(photoResult.replacesEngineeringInspection, false);
 	assert.strictEqual(photoResult.replacesFragilityCurves, false);
+
+	const photoXbd = await screenDamageImageWithGemini({
+		imageBase64: tinyPngBase64,
+		text: "Collapsed roof and buckled exterior masonry wall",
+		samplePayload: {
+			observedHazardType: "earthquake",
+			affectedSectors: ["education"],
+			visualDamageIndicators: ["Partial roof collapse"],
+			preliminaryDamageGrade: "major-damage",
+			confidence: "medium",
+			caveats: ["2D optical image only."],
+		},
+	});
+	assert.strictEqual(photoXbd.preliminaryDamageGrade, "major-damage");
+	assert.strictEqual(photoXbd.damageScaleCrosswalk.ems98.primaryMappedGrade, "D3");
+	assert.strictEqual(photoXbd.damageScaleCrosswalk.hazus.primaryMappedGrade, "extensive");
 
 	// Reject unsupported MIME type
 	await assert.rejects(

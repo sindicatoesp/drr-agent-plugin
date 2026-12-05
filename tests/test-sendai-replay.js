@@ -100,4 +100,63 @@ assert.strictEqual(eligibleReviewed.valid, true);
 assert.strictEqual(eligibleReviewed.reportingEligibility, "eligible");
 assert.strictEqual(eligibleReviewed.evidenceBasis, "modelled", "C-03: reviewed modelled evidence stays labelled modelled");
 
+// --- Target C (C-2..C-6), DaLA Stock-vs-Flow, GDP Denominator & Binary EO Valuation Guard ---
+const conflatedFlowLoss = validateSendaiSubmission({
+	targetC: {
+		currency: "USD",
+		valuationYear: 2026,
+		estimatedDirectEconomicLossUsd: 5000000,
+		includesIndirectFlowLosses: true,
+	},
+});
+assert.strictEqual(conflatedFlowLoss.valid, false);
+assert(conflatedFlowLoss.errors.some((e) => e.code === "CONFLATED_DAMAGE_AND_ECONOMIC_LOSS"));
+assert.strictEqual(conflatedFlowLoss.semanticChecks.damageSeparatedFromFlowLosses, false);
+
+const missingGdpDenom = validateSendaiSubmission({
+	targetC: {
+		isNormalizedToGdp: true,
+		currency: "USD",
+		valuationYear: 2026,
+		estimatedDirectEconomicLossUsd: 5000000,
+	},
+});
+assert.strictEqual(missingGdpDenom.valid, false);
+assert(missingGdpDenom.errors.some((e) => e.code === "MISSING_GDP_DENOMINATOR"));
+
+const binaryEoUnvalidated = validateSendaiSubmission({
+	evidenceBasis: "eo_binary_overlay",
+	targetC: {
+		currency: "USD",
+		valuationYear: 2026,
+		estimatedDirectEconomicLossUsd: 1200000,
+		multiClassDamageGrading: false,
+	},
+});
+assert.strictEqual(binaryEoUnvalidated.valid, false);
+assert(binaryEoUnvalidated.errors.some((e) => e.code === "UNVALIDATED_BINARY_EO_VALUATION"));
+assert.strictEqual(binaryEoUnvalidated.semanticChecks.binaryEoValuationGuardPassed, false);
+
+const validTargetC = validateSendaiSubmission({
+	evidenceBasis: "observed",
+	verificationStatus: "verified",
+	approvalStatus: "approved",
+	reportingPeriod: { startDate: "2026-11-01", endDate: "2026-11-10" },
+	nationalMetadata: { countryCode: "THA", focalPointAgency: "DDPM" },
+	targetC: {
+		currency: "USD",
+		valuationYear: 2026,
+		isNormalizedToGdp: true,
+		gdpDenominator: 500000000000,
+		bySubIndicator: {
+			"C-2": { estimatedDirectLossUsd: 1200000 },
+			"C-4": { estimatedDirectLossUsd: 3500000 },
+			"C-5": { estimatedDirectLossUsd: 2100000 },
+		},
+	},
+});
+assert.strictEqual(validTargetC.valid, true);
+assert.strictEqual(validTargetC.semanticChecks.targetCDisaggregationPresent, true);
+assert.strictEqual(validTargetC.semanticChecks.damageSeparatedFromFlowLosses, true);
+
 console.log("✅ Sendai semantic validation & replay harness tests passed!");
