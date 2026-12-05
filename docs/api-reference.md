@@ -1,12 +1,12 @@
 # MCP Tools & CLI Technical Reference
 
-Complete technical specification of all **45 MCP tools** provided by `bin/mcp-server.js` and the **45 CLI commands** in `bin/cli.js`.
+Complete technical specification of all **47 MCP tools** provided by `bin/mcp-server.js` and the **47 CLI commands** in `bin/cli.js`.
 
-> **Inventory Note (R-01)**: Historically at baseline commit `1d7600ce5cc50dcdea7b438ccbd59d28282793dd` (`origin/dev`), `bin/mcp-server.js` registered 11 tools (including `drr_delta_docs`) while this reference listed 10. Both `docs/api-reference.md` and `docs/tool-inventory.md` are now reconciled with the full **45-tool** registration source.
+> **Inventory Note (R-01)**: Historically at baseline commit `1d7600ce5cc50dcdea7b438ccbd59d28282793dd` (`origin/dev`), `bin/mcp-server.js` registered 11 tools (including `drr_delta_docs`) while this reference listed 10. Both `docs/api-reference.md` and `docs/tool-inventory.md` are now reconciled with the full **47-tool** registration source.
 
 ---
 
-# Part 1: Model Context Protocol (MCP) Tools (45 Tools)
+# Part 1: Model Context Protocol (MCP) Tools (47 Tools)
 
 ## 1. `drr_gdacs_fetch`
 Ingests and filters active GDACS alerts by severity, hazard type (`EQ`, `TC`, `FL`, `VO`, `DR`), or country, with untrusted feed sanitization (`promptInjectionFlagged`), `sourceIssuedAt`, `retrievedAt`, and `payloadHash`.
@@ -622,14 +622,38 @@ Crosswalks graded disaster damage states deterministically across `hazus`, `ems9
 }
 ```
 
+## 46. `drr_country_data_import`
+Imports and validates local CSV/GeoJSON country baseline data (administrative boundaries, census population, critical infrastructure, and locally calibrated fragility overrides) into a SHA-256 provenance-tracked Country Baseline Data Pack (`manifest.json`), preserving blank cells as `null`.
+
+```json
+{
+  "iso3": "PHL",
+  "countryName": "Philippines",
+  "custodianAgency": "OCD / PHIVOLCS / PSA",
+  "referenceYear": 2025,
+  "infrastructureCsvFile": "examples/country-data-pack/PHL/infrastructure.csv",
+  "populationCsvFile": "examples/country-data-pack/PHL/population.csv",
+  "boundariesFile": "examples/country-data-pack/PHL/boundaries.geojson"
+}
+```
+
+## 47. `drr_country_data_audit`
+Runs a Pre-Disaster Data Quality & Readiness Scorecard across a Country Baseline Data Pack (`boundaries`, `population`, `infrastructure` across all 9 Sendai Target D sectors, and `vulnerabilityCalibration`), surfacing blind spots, unmatched P-codes, and freshness status.
+
+```json
+{
+  "packDir": "examples/country-data-pack/PHL"
+}
+```
+
 ---
 
-# Part 2: Command-Line Interface (CLI) Reference (45 Subcommands)
+# Part 2: Command-Line Interface (CLI) Reference (47 Subcommands)
 
 Run `node bin/cli.js --help` (or `drr-tool --help`) for usage.
 
 * **Telemetry & Hydro**: `gdacs`, `adam`, `usgs`, `fdsn-shakemap`, `forecast`, `sensorthings`, `stac-hazard`, `hdx-hapi`, `hdx-search`, `basin-rainfall`, `river-discharge`, `monitor`
-* **Contracts, Registry, Replay & Benchmarks**: `workflow-plan`, `validate-input`, `registry`, `replay-validate`, `benchmark`
+* **Contracts, Registry, Replay & Benchmarks**: `workflow-plan`, `validate-input`, `registry`, `replay-validate`, `country-data-import`, `country-data-audit`, `benchmark`
 * **Spatial, COD-AB, Overlay & Raster**: `spatial-join`, `infra-overlay`, `osm-infra`, `cod-validate`, `hdx-polygon-pop`, `geojson-validate`, `geometry-repair`, `crs-transform`, `raster-zonal-stats`
 * **Fragility, Vulnerability, Severity & Sendai**: `fragility` *(requires `--intensity`)*, `damage-scale-crosswalk`, `vulnerability` *(requires `--spatial` and `--intensity`)*, `severity-assess`, `sendai-validate`
 * **Taxonomy, Event Identity, SitRep & Gemini AI**: `hazard-crosswalk`, `event-dedup`, `sitrep-reconcile`, `gemini-analyze`

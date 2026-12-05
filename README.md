@@ -22,12 +22,13 @@ This plugin equips AI coding assistants and autonomous agents with sourced domai
 
 ## Authoritative Inventory & Governance
 
-* **End-User Skills & Prompting Guide**: See **[docs/skills-guide.md](docs/skills-guide.md)** (ready-to-use prompt examples & specific DRR use cases for all **19 domain skills**, plus multi-skill chains).
+* **End-User Skills & Prompting Guide**: See **[docs/skills-guide.md](docs/skills-guide.md)** (ready-to-use prompt examples & specific DRR use cases for all **20 domain skills**, plus multi-skill chains).
 * **Machine-Readable Skills Manifest**: See **[skills-manifest.json](skills-manifest.json)** (auto-generated skill catalog with safety tiers and validated MCP tool bindings).
 * **Programmatic Inventory**: See **[docs/tool-inventory.md](docs/tool-inventory.md)** (generated directly from executable registration sources via `npm run generate:inventory`).
-* **MCP & CLI Specification**: See **[docs/api-reference.md](docs/api-reference.md)** (45 MCP tools and 45 CLI commands).
+* **MCP & CLI Specification**: See **[docs/api-reference.md](docs/api-reference.md)** (47 MCP tools and 47 CLI commands).
 * **Scientific Methodology & Boundaries**: See **[docs/methodology.md](docs/methodology.md)**.
 * **Operational Playbook**: See **[docs/operational-playbook.md](docs/operational-playbook.md)**.
+* **Country Baseline Data Pack Guide**: See **[docs/country-baseline-data-pack-guide.md](docs/country-baseline-data-pack-guide.md)** (how national/municipal agencies onboard local CSV/GeoJSON boundaries, population, infrastructure & calibrated fragility curves).
 * **Offline Copernicus CDS / ERA5 → STAC Workflow**: See **[docs/offline-cds-stac-workflow.md](docs/offline-cds-stac-workflow.md)** (how to preprocess NetCDF/GRIB climate reanalyses into zero-dep `rasterGrid` JSON snapshots).
 
 ### Directory Structure & Layout
@@ -47,8 +48,8 @@ drr-agent-plugin/
 ├── README.md                   # Master documentation
 ├── LICENSE                     # Apache 2.0
 ├── bin/
-│   ├── mcp-server.js           # Zero-dependency Node.js MCP server (45 active tools)
-│   ├── cli.js                  # Direct CLI for shell & CI/CD (45 subcommands)
+│   ├── mcp-server.js           # Zero-dependency Node.js MCP server (47 active tools)
+│   ├── cli.js                  # Direct CLI for shell & CI/CD (47 subcommands)
 │   └── serve.js                # Local static preview server
 ├── lib/                        # Pure stdlib computational & governance modules (36 JS modules + HIP data)
 │   ├── contracts.js            # Input contracts, unit conversions, C-03 provenance manifests (R-02/R-03)
@@ -93,14 +94,14 @@ drr-agent-plugin/
 │   └── next-version.js         # Automated SemVer calculator for dev -> main releases
 ├── docs/
 │   ├── skills-guide.md         # End-user prompt examples & specific use cases for all 19 skills
-│   ├── api-reference.md        # 45 MCP tools & 45 CLI subcommands specification
+│   ├── api-reference.md        # 47 MCP tools & 47 CLI subcommands specification
 │   ├── tool-inventory.md       # Programmatically generated capability & test inventory
 │   ├── methodology.md          # Scientific equations, bounds & C-01..C-08 governance
 │   ├── operational-playbook.md # Personas, timelines & operational workflows
 │   ├── offline-cds-stac-workflow.md # Offline Copernicus CDS / ERA5 -> STAC & rasterGrid JSON handoff guide
 │   ├── configuration.md        # Environment variables, proxies, country scoping & shadow monitor
 │   └── platforms/              # Platform setup guides (Antigravity, Claude, Cursor, Copilot, OpenCode)
-├── skills/                     # 19 Reusable AI Agent Skills (SKILL.md)
+├── skills/                     # 20 Reusable AI Agent Skills (SKILL.md)
 │   ├── cap-governance-and-approval/
 │   ├── critical-infrastructure-overlay/
 │   ├── delta-disaster-recording/
@@ -145,7 +146,7 @@ npm run generate:inventory
 ```
 
 ### 2. Direct Command-Line Interface (CLI) Highlights
-For all 45 MCP tools and 45 CLI subcommands, see **[docs/api-reference.md](docs/api-reference.md)** and **[docs/tool-inventory.md](docs/tool-inventory.md)**.
+For all 47 MCP tools and 47 CLI subcommands, see **[docs/api-reference.md](docs/api-reference.md)** and **[docs/tool-inventory.md](docs/tool-inventory.md)**.
 
 ```bash
 # Real-time telemetry & screening
@@ -185,14 +186,14 @@ node bin/cli.js cap-generate \
 
 ---
 
-## MCP Server Tools (45 Tools)
+## MCP Server Tools (47 Tools)
 
-The MCP server (`bin/mcp-server.js`) exposes **45 deterministic, provenance-aware tools**:
+The MCP server (`bin/mcp-server.js`) exposes **47 deterministic, provenance-aware tools**:
 
 | Category | MCP Tools |
 | :--- | :--- |
 | **Telemetry & Hydrology** | `drr_gdacs_fetch`, `drr_adam_fetch`, `drr_usgs_earthquake_fetch`, `drr_fdsn_shakemap_fetch`, `drr_openmeteo_forecast`, `drr_sensorthings_fetch`, `drr_stac_hazard_fetch`, `drr_hdx_hapi_fetch`, `drr_hdx_catalog_search`, `drr_basin_rainfall_aggregate`, `drr_river_discharge_screen`, `drr_monitor_check` |
-| **Contracts, Governance & Benchmarks** | `drr_workflow_plan`, `drr_input_contract_validate`, `drr_source_provenance_manifest`, `drr_model_registry_list`, `drr_assessment_replay_validate`, `drr_benchmark_run` |
+| **Contracts, Governance & Benchmarks** | `drr_workflow_plan`, `drr_input_contract_validate`, `drr_source_provenance_manifest`, `drr_model_registry_list`, `drr_assessment_replay_validate`, `drr_country_data_import`, `drr_country_data_audit`, `drr_benchmark_run` |
 | **Spatial, COD-AB, Overlay & Raster** | `drr_spatial_exposure_join`, `drr_critical_infra_overlay`, `drr_osm_critical_infra_fetch`, `drr_cod_boundary_validate`, `drr_hdx_polygon_population_estimate`, `drr_geojson_validate`, `drr_geometry_repair`, `drr_crs_transform`, `drr_raster_zonal_stats` |
 | **Fragility, Loss, Severity & Sendai** | `drr_fragility_eval`, `drr_damage_scale_crosswalk`, `drr_vulnerability_matrix_calc`, `drr_humanitarian_severity_assess`, `drr_sendai_validate` |
 | **Taxonomy, Event Identity, SitRep & Gemini AI** | `drr_hazard_crosswalk`, `drr_event_match_deduplicate`, `drr_sitrep_reconcile`, `drr_gemini_analyze` |
@@ -203,7 +204,7 @@ See **[docs/tool-inventory.md](docs/tool-inventory.md)** for auto-generated per-
 
 ---
 
-## Domain Skills & Prompting Guide (19 Skills)
+## Domain Skills & Prompting Guide (20 Skills)
 
 Each skill in `skills/*/SKILL.md` encodes DRR scientific guardrails, tool orchestration, and governance escalation rules. See **[docs/skills-guide.md](docs/skills-guide.md)** for ready-to-use end-user prompts applying specific real-world use cases to every skill:
 
@@ -212,7 +213,7 @@ Each skill in `skills/*/SKILL.md` encodes DRR scientific guardrails, tool orches
 * **Humanitarian Data, COD-AB & Severity**: [`hdx-hapi-and-cod-boundaries`](docs/skills-guide.md#18-hdx-hapi-and-cod-boundaries), [`humanitarian-rapid-impact-severity`](docs/skills-guide.md#19-humanitarian-rapid-impact-severity)
 * **Alerting & Broadcast Governance**: [`oasis-cap-alerting`](docs/skills-guide.md#6-oasis-cap-alerting), [`cap-governance-and-approval`](docs/skills-guide.md#7-cap-governance-and-approval)
 * **Sendai, DELTA & Taxonomy**: [`sendai-indicator-accounting`](docs/skills-guide.md#8-sendai-indicator-accounting), [`delta-disaster-recording`](docs/skills-guide.md#9-delta-disaster-recording), [`undrr-hip-hazard-classification`](docs/skills-guide.md#10-undrr-hip-hazard-classification), [`event-identity-and-linkage`](docs/skills-guide.md#11-event-identity-and-linkage)
-* **Quality, Provenance & Appraisal**: [`drr-data-quality-and-provenance`](docs/skills-guide.md#12-drr-data-quality-and-provenance), [`risk-reduction-options-appraisal`](docs/skills-guide.md#13-risk-reduction-options-appraisal)
+* **Quality, Provenance & Appraisal**: [`drr-data-quality-and-provenance`](docs/skills-guide.md#12-drr-data-quality-and-provenance), [`risk-reduction-options-appraisal`](docs/skills-guide.md#13-risk-reduction-options-appraisal), [`country-baseline-data-pack`](docs/skills-guide.md#20-country-baseline-data-pack)
 
 ---
 

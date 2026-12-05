@@ -40,6 +40,7 @@ const { evaluateHumanitarianSeverity } = require("../lib/severity");
 const { runBenchmarkSuite } = require("../lib/benchmarks");
 const { reconcileAndDiffSitRep } = require("../lib/reconcile");
 const { analyzeWithGemini } = require("../lib/gemini");
+const { importCountryDataPack, auditCountryDataPack } = require("../lib/country-pack");
 const pkg = require("../package.json");
 
 function printHelp() {
@@ -68,6 +69,8 @@ Commands:
   sitrep-reconcile     Reconcile multi-source impact claims (preserving conflicts) and/or diff two SitRep versions
   workflow-plan        Plan a goal-oriented DRR workflow with action tiers and clarification checks
   gemini-analyze       Google Gemini API structured field-claim extraction, numeric-fidelity brief translation, or visual damage triage
+  country-data-import  Import local CSV/GeoJSON layers into a Country Baseline Data Pack
+  country-data-audit   Audit a Country Baseline Data Pack for readiness, blind spots, and freshness
   benchmark            Run curated GeoDisaster-inspired multi-step DRR agent benchmark suite
   basin-rainfall       Aggregate rainfall forecasts (mm) across catchment polygon/points
   river-discharge      Screen GloFAS / Open-Meteo river discharge (m^3/s)
@@ -971,6 +974,41 @@ async function main() {
 					reportedAt: options["reported-at"],
 					model: options.model,
 					samplePayload,
+				});
+				console.log(JSON.stringify(result, null, 2));
+				break;
+			}
+
+			case "country-data-import": {
+				const result = importCountryDataPack({
+					iso3: options.iso3,
+					countryName: options.country,
+					custodianAgency: options.custodian,
+					referenceYear: options.year ? Number(options.year) : null,
+					license: options.license,
+					sensitivity: options.sensitivity,
+					infrastructureCsvFile: options["infra-csv"],
+					infrastructureFile: options["infra-geojson"],
+					populationCsvFile: options["pop-csv"],
+					populationFile: options["pop-file"],
+					boundariesFile: options.boundaries,
+					fragilityOverridesFile: options["fragility-overrides"],
+					repairRequested: options.repair === true,
+					outputDir: options["out-dir"],
+					writeFiles: options.write === true,
+				});
+				console.log(JSON.stringify(result, null, 2));
+				break;
+			}
+
+			case "country-data-audit": {
+				const packDir = options.pack || options._file;
+				if (!packDir) {
+					throw new Error("MISSING_REQUIRED_INPUT: --pack <packDir> is required.");
+				}
+				const result = auditCountryDataPack(packDir, {
+					expectedAdminLevel: options["admin-level"] ? Number(options["admin-level"]) : undefined,
+					referenceTime: options["reference-time"],
 				});
 				console.log(JSON.stringify(result, null, 2));
 				break;

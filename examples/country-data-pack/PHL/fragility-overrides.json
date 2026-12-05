@@ -1,0 +1,44 @@
+{
+  "methods": [
+    {
+      "id": "fragility.seismic.phl_cebu_calibrated_v1",
+      "version": "2025.1",
+      "category": "structural_fragility",
+      "classification": "local_calibrated_curve",
+      "name": "Philippines Region VII Calibrated Seismic Fragility Curves",
+      "reference": "PHIVOLCS / ASEP National Seismic Vulnerability Calibration Study (Sample Pack)",
+      "inputMeasure": "PGA",
+      "inputUnit": "g",
+      "outputMeasure": "exceedance_probability_and_mdr",
+      "outputUnit": "ratio_0_to_1",
+      "assetClasses": ["C1_MODERATE_CODE", "C2", "S1"],
+      "geography": "Philippines (Region VII)",
+      "validRange": { "minExclusive": 0, "max": 2.5 },
+      "productionStatus": "calibrated_local",
+      "calibrationEvidence": "Calibrated against 2013 Mw 7.2 Bohol Earthquake field damage surveys and local RC frame inventories.",
+      "curves": {
+        "C1_MODERATE_CODE": {
+          "name": "PHL Ductile RC Frame (Mid-Rise)",
+          "slight": { "theta": 0.24, "beta": 0.58 },
+          "moderate": { "theta": 0.44, "beta": 0.60 },
+          "extensive": { "theta": 0.78, "beta": 0.62 },
+          "complete": { "theta": 1.25, "beta": 0.64 }
+        },
+        "C2": {
+          "name": "PHL Shear Wall Building",
+          "slight": { "theta": 0.30, "beta": 0.58 },
+          "moderate": { "theta": 0.55, "beta": 0.60 },
+          "extensive": { "theta": 0.98, "beta": 0.62 },
+          "complete": { "theta": 1.55, "beta": 0.64 }
+        },
+        "S1": {
+          "name": "PHL Steel Frame",
+          "slight": { "theta": 0.23, "beta": 0.58 },
+          "moderate": { "theta": 0.42, "beta": 0.60 },
+          "extensive": { "theta": 0.76, "beta": 0.62 },
+          "complete": { "theta": 1.28, "beta": 0.64 }
+        }
+      }
+    }
+  ]
+}

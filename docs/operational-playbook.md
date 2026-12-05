@@ -184,3 +184,20 @@ flowchart LR
   node bin/cli.js sendai-validate --file examples/thailand-flood-scenario/vulnerability-report.json
   node bin/cli.js delta-validate --file examples/thailand-flood-scenario/vulnerability-report.json
   ```
+
+### For National / Municipal Data Custodians (Pre-Disaster Baseline Data Pack)
+* **Agent Prompt**:
+  ```text
+  Using the country-baseline-data-pack skill, import our local infrastructure CSV, census population
+  CSV, and administrative boundaries GeoJSON via drr_country_data_import, then run
+  drr_country_data_audit to surface any Sendai Target D sector blind spots, unmatched P-codes,
+  or stale population layers before emergency operations.
+  ```
+* **Direct CLI Equivalent**:
+  ```bash
+  node bin/cli.js country-data-import --iso3 PHL --year 2025 \
+    --infra-csv examples/country-data-pack/PHL/infrastructure.csv \
+    --pop-csv examples/country-data-pack/PHL/population.csv \
+    --boundaries examples/country-data-pack/PHL/boundaries.geojson
+  node bin/cli.js country-data-audit --pack examples/country-data-pack/PHL
+  ```
