@@ -1,6 +1,6 @@
 # DRR Agent Plugin — End-User Skills & Prompting Guide
 
-This guide explains how end users—**EOC Duty Officers, Anticipatory Action Leads, UN OCHA Analysts, National Sendai/DELTA Focal Points, and Resilience Engineers**—can prompt AI assistants (Google Antigravity, Claude Code/Desktop, Cursor, GitHub Copilot, OpenCode) to invoke each of the **19 DRR Domain Skills** using realistic, specific disaster risk reduction use cases. For machine-readable skill discovery, safety tiers, and validated tool bindings, see [`skills-manifest.json`](../skills-manifest.json).
+This guide explains how end users—**EOC Duty Officers, Anticipatory Action Leads, UN OCHA Analysts, National Sendai/DELTA Focal Points, and Resilience Engineers**—can prompt AI assistants (Google Antigravity, Claude Code/Desktop, Cursor, GitHub Copilot, OpenCode) to invoke each of the **20 DRR Domain Skills** using realistic, specific disaster risk reduction use cases. For machine-readable skill discovery, safety tiers, and validated tool bindings, see [`skills-manifest.json`](../skills-manifest.json).
 
 ---
 
@@ -8,7 +8,7 @@ This guide explains how end users—**EOC Duty Officers, Anticipatory Action Lea
 
 Each skill in `skills/<skill-name>/SKILL.md` provides your AI assistant with:
 1. **Domain Methodology & Guardrails** (what is scientifically valid and what is strictly forbidden, such as fabricating flood depths from rainfall or auto-publishing live CAP sirens).
-2. **Exact Tool Orchestration** (which of the **45 deterministic MCP tools** to call instead of letting the LLM guess numbers).
+2. **Exact Tool Orchestration** (which of the **47 deterministic MCP tools** to call instead of letting the LLM guess numbers).
 3. **Escalation & Governance Rules** (when the assistant must stop and ask a human Duty Officer, Hydrologist, or National Focal Point for review or approval).
 
 ### Tips for Effective Prompts
@@ -19,7 +19,7 @@ Each skill in `skills/<skill-name>/SKILL.md` provides your AI assistant with:
 
 ---
 
-## Quick Reference: All 19 DRR Skills
+## Quick Reference: All 20 DRR Skills
 
 | # | Skill Name | Primary Persona | Specific Use Case Example Below | Core MCP Tools |
 | :---: | :--- | :--- | :--- | :--- |
@@ -42,6 +42,7 @@ Each skill in `skills/<skill-name>/SKILL.md` provides your AI assistant with:
 | 17 | [`critical-infrastructure-overlay`](#17-critical-infrastructure-overlay) | EOC Operations / GIS Lead | Sendai 9-sector critical infrastructure overlay, interim OSM fallback, lifeline cascades & CIP redaction | `drr_critical_infra_overlay`, `drr_osm_critical_infra_fetch`, `drr_spatial_exposure_join`, `drr_delta_fetch_exposure`, `drr_sendai_validate` |
 | 18 | [`hdx-hapi-and-cod-boundaries`](#18-hdx-hapi-and-cod-boundaries) | UN OCHA IM / GIS Officer | HDX HAPI v2 population baseline audit, COD-AB ADM2 reconciliation & polygon population estimate | `drr_hdx_hapi_fetch`, `drr_cod_boundary_validate`, `drr_hdx_polygon_population_estimate`, `drr_geojson_validate`, `drr_geometry_repair`, `drr_delta_fetch_exposure` |
 | 19 | [`humanitarian-rapid-impact-severity`](#19-humanitarian-rapid-impact-severity) | Inter-Cluster / Rapid Assessment Lead | JIAF/INFORM multi-factor flood severity ranking (ADM2) & agent benchmark verification | `drr_humanitarian_severity_assess`, `drr_spatial_exposure_join`, `drr_critical_infra_overlay`, `drr_vulnerability_matrix_calc`, `drr_hdx_hapi_fetch`, `drr_cod_boundary_validate`, `drr_benchmark_run` |
+| 20 | [`country-baseline-data-pack`](#20-country-baseline-data-pack) | National / Municipal Data Custodian | Importing local CSV/GeoJSON baseline layers & running pre-disaster readiness scorecard | `drr_country_data_import`, `drr_country_data_audit`, `drr_cod_boundary_validate`, `drr_geojson_validate`, `drr_geometry_repair`, `drr_model_registry_list` |
 
 ---
 
@@ -690,8 +691,23 @@ examples/thailand-flood-scenario/spatial-report.json (flood depth 2.2 m, USD, 20
 
 ---
 
+### 20. `country-baseline-data-pack`
+**Skill file:** [`skills/country-baseline-data-pack/SKILL.md`](../skills/country-baseline-data-pack/SKILL.md)
+
+**Specific Use Case — Municipal CSV/GeoJSON Onboarding & Pre-Disaster Data Readiness Audit:**
+A provincial DRR office maintains school/hospital spreadsheets in CSV, municipal P-code boundaries in GeoJSON, and local calibrated seismic curves. Before monsoon or earthquake season, the custodian imports and audits the pack for blind spots and census freshness.
+
+#### Prompt Example
+```text
+Using the country-baseline-data-pack skill, run drr_country_data_audit on examples/country-data-pack/PHL
+and report its readinessGrade, P-code join coverage, Sendai Target D sector blind spots, and whether
+calibrated_local fragility curves are active.
+```
+
+---
+
 ## See Also
-* **[MCP Tools & CLI Reference (`docs/api-reference.md`)](./api-reference.md)** — Full schemas for all 45 MCP tools and 45 CLI subcommands.
+* **[MCP Tools & CLI Reference (`docs/api-reference.md`)](./api-reference.md)** — Full schemas for all 47 MCP tools and 47 CLI subcommands.
 * **[Operational Playbook (`docs/operational-playbook.md`)](./operational-playbook.md)** — Personas, response timelines, and monitoring daemon workflows.
 * **[Scientific Methodology (`docs/methodology.md`)](./methodology.md)** — Equations, applicability bounds, and C-01..C-08 governance standards.
 * **[Authoritative Tool Inventory (`docs/tool-inventory.md`)](./tool-inventory.md)** — Auto-generated tool, CLI, skill, module, and test inventory.

@@ -56,7 +56,7 @@ async function run() {
 	send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
 	const listRes = await waitForResponse(2);
 	assert(listRes, "Expected tools/list response");
-	assert.strictEqual(listRes.result.tools.length, 45);
+	assert.strictEqual(listRes.result.tools.length, 47);
 
 	// 3. tools/call: drr_fragility_eval
 	send({
@@ -493,6 +493,21 @@ async function run() {
 	});
 	assert.strictEqual(crosswalkRes.primaryMappedGrade, "D3");
 	assert.strictEqual(crosswalkRes.calibrationStatus, "illustrative_baseline");
+
+	const countryImportRes = await callTool(40, "drr_country_data_import", {
+		iso3: "PHL",
+		referenceYear: 2025,
+		infrastructureCsv: "name,sector,lat,lon,value_usd\nClinic A,health,10.31,123.89,\n",
+		populationCsv: "pcode,admin_name,total_pop,reference_year\nPH0722,Cebu,3325385,2025\n",
+	});
+	assert.strictEqual(countryImportRes.valid, true);
+	assert.strictEqual(countryImportRes.layers.infrastructure.features[0].properties.valueUsd, null);
+
+	const countryAuditRes = await callTool(41, "drr_country_data_audit", {
+		packDir: path.join(__dirname, "../examples/country-data-pack/PHL"),
+		referenceTime: "2026-06-01T00:00:00Z",
+	});
+	assert.strictEqual(countryAuditRes.readinessGrade, "production_ready");
 
 	// 10. Error propagation verification for invalid input
 	send({

@@ -5,12 +5,12 @@ This file is the single source of truth for **generic** software engineering rul
 ## 1. Architecture & Repository Map
 
 - **Runtime**: Pure **Node.js >= 18.0.0 standard library only** (`0` external npm dependencies).
-- **`lib/`** (34 modules + `hips-data.json`): Core deterministic analytics, governance, security, and feed adapters (`contracts.js`, `registry.js`, `security.js`, `spatial.js`, `fragility.js`, `vulnerability.js`, `cap.js`, `events.js`, `sendai.js`, `delta.js`, `monitor.js`, `state-store.js`, `reconcile.js`, `benchmarks.js`, `gdacs.js`, `adam.js`, `usgs.js`, `shakemap.js`, `openmeteo.js`, `hydro.js`, `sensorthings.js`, `stac.js`, `infra-overlay.js`, `osm-infra.js`, `hdx.js`).
+- **`lib/`** (37 modules + `hips-data.json`): Core deterministic analytics, governance, security, and feed adapters (`contracts.js`, `registry.js`, `security.js`, `spatial.js`, `fragility.js`, `vulnerability.js`, `cap.js`, `events.js`, `sendai.js`, `delta.js`, `monitor.js`, `state-store.js`, `reconcile.js`, `benchmarks.js`, `gdacs.js`, `adam.js`, `usgs.js`, `shakemap.js`, `openmeteo.js`, `hydro.js`, `sensorthings.js`, `stac.js`, `infra-overlay.js`, `osm-infra.js`, `hdx.js`, `severity.js`, `workflows.js`, `gemini.js`, `country-pack.js`).
 - **`bin/`**:
   - `bin/mcp-server.js`: JSON-RPC 2.0 stdio MCP server (`TOOLS` array + `handleToolCall`).
   - `bin/cli.js`: Direct CLI (`drr-tool <command>`).
   - `bin/serve.js`: Static preview server.
-- **`skills/`**: 19 domain skills (`skills/<name>/SKILL.md`) for end-user DRR agents, indexed in `skills-manifest.json`.
+- **`skills/`**: 20 domain skills (`skills/<name>/SKILL.md`) for end-user DRR agents, indexed in `skills-manifest.json`.
 - **`scripts/`**: `lint.js`, `arch-check.js`, `dpg-audit.js`, `generate-inventory.js`, `dpg-data-portability.js`, `build-static-infra.js`.
 - **`tests/`**: Unit, integration, replay, and evaluation suites orchestrated by `tests/run-all-tests.sh`.
 
@@ -23,6 +23,9 @@ This file is the single source of truth for **generic** software engineering rul
    - Missing numeric data MUST remain `null` (`unknown ≠ 0`).
    - Rainfall totals MUST NOT fabricate flood inundation depth (`depthStatus: "depth_unavailable"`).
    - Sendai Target B displacement (`B-2`..`B-5`) MUST stay separate from `B-1` directly affected; Target D physical damage (`D-2`..`D-4`) MUST stay separate from service disruption (`D-6`..`D-8`).
+   - Sendai Target C (`C-2`..`C-6`) physical asset stock replacement MUST stay separate from DaLA/PDNA indirect economic flow losses and Build Back Better (BBB) recovery uplift.
+   - Standalone 2D binary EO overlays (`evidenceBasis: "eo_binary_overlay"`) MUST NOT be accepted as financial valuations without multi-class damage grading, calibrated damage ratios, ground-truth validation, and uncertainty bounds.
+   - Country Baseline Data Packs (`lib/country-pack.js`) MUST enforce authority-first precedence (`national_local_pack` > `global_open_fallback`), preserve blank CSV cells as `null`, block path traversal, and require `productionStatus: "calibrated_local"` + `calibrationEvidence` for local fragility overrides.
 5. **Fail-Closed Safety & Secret Hygiene**:
    - OASIS CAP v1.2 alerts default to `status: "Draft"` (`DRR_ENABLE_PRODUCTION_PUBLISH` defaults to `false`).
    - External feed text MUST pass through `sanitizeUntrustedFeedText` (`lib/security.js`).

@@ -40,11 +40,13 @@ assert(helpOut.includes("severity-assess"), "CLI --help must list severity-asses
 assert(helpOut.includes("sitrep-reconcile"), "CLI --help must list sitrep-reconcile");
 assert(helpOut.includes("gemini-analyze"), "CLI --help must list gemini-analyze");
 assert(helpOut.includes("damage-scale-crosswalk"), "CLI --help must list damage-scale-crosswalk");
+assert(helpOut.includes("country-data-import"), "CLI --help must list country-data-import");
+assert(helpOut.includes("country-data-audit"), "CLI --help must list country-data-audit");
 assert(helpOut.includes("benchmark"), "CLI --help must list benchmark");
 
 const cliCmds = extractCliCommands();
-assert.strictEqual(TOOLS.length, 45, "MCP server must expose 45 tools");
-assert.strictEqual(cliCmds.length, 45, "CLI must register 45 subcommands");
+assert.strictEqual(TOOLS.length, 47, "MCP server must expose 47 tools");
+assert.strictEqual(cliCmds.length, 47, "CLI must register 47 subcommands");
 
 const invMd = generateInventoryMarkdown();
 for (const tool of TOOLS) {
@@ -56,8 +58,8 @@ for (const cmd of cliCmds) {
 
 const manifest = generateSkillsManifest();
 assert.strictEqual(manifest.valid, true, `Skills manifest invalid: ${manifest.validationErrors.join("; ")}`);
-assert.strictEqual(manifest.skillCount, 19, "Skills manifest must index 19 skills");
-assert.strictEqual(manifest.registeredToolCount, 45);
+assert.strictEqual(manifest.skillCount, 20, "Skills manifest must index 20 skills");
+assert.strictEqual(manifest.registeredToolCount, 47);
 const manifestOnDisk = JSON.parse(fs.readFileSync(path.join(ROOT, "skills-manifest.json"), "utf8"));
 assert.strictEqual(manifestOnDisk.skillCount, manifest.skillCount, "skills-manifest.json on disk must stay synced");
 assert.strictEqual(manifestOnDisk.valid, true);
@@ -238,5 +240,35 @@ const crosswalkCliOut = JSON.parse(
 );
 assert.strictEqual(crosswalkCliOut.primaryMappedGrade, "D3");
 assert.strictEqual(crosswalkCliOut.calibrationStatus, "illustrative_baseline");
+
+const importCliOut = JSON.parse(
+	runCli([
+		"country-data-import",
+		"--iso3",
+		"PHL",
+		"--year",
+		"2025",
+		"--infra-csv",
+		"examples/country-data-pack/PHL/infrastructure.csv",
+		"--pop-csv",
+		"examples/country-data-pack/PHL/population.csv",
+		"--boundaries",
+		"examples/country-data-pack/PHL/boundaries.geojson",
+	]),
+);
+assert.strictEqual(importCliOut.valid, true);
+assert.strictEqual(importCliOut.layers.infrastructure.features.length, 9);
+
+const auditCliOut = JSON.parse(
+	runCli([
+		"country-data-audit",
+		"--pack",
+		"examples/country-data-pack/PHL",
+		"--reference-time",
+		"2026-06-01T00:00:00Z",
+	]),
+);
+assert.strictEqual(auditCliOut.readinessGrade, "production_ready");
+assert.strictEqual(auditCliOut.dimensions.infrastructure.coveredSectorCount, 9);
 
 console.log("✅ CLI subcommands & programmatic inventory tests passed!");

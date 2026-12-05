@@ -43,6 +43,7 @@ const {
 	planGoalWorkflow,
 } = require("../lib/workflows");
 const { analyzeWithGemini } = require("../lib/gemini");
+const { importCountryDataPack, auditCountryDataPack } = require("../lib/country-pack");
 
 const pkg = require("../package.json");
 
@@ -1406,6 +1407,49 @@ const TOOLS = [
 			},
 		},
 	},
+	{
+		name: "drr_country_data_import",
+		description:
+			"Import and validate local CSV/GeoJSON country baseline data (administrative boundaries, census population, critical infrastructure, calibrated fragility overrides) into a SHA-256 provenance-tracked Country Baseline Data Pack.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				iso3: { type: "string", description: "3-letter ISO country code (e.g. 'PHL', 'IDN', 'THA')" },
+				countryName: { type: "string", description: "Country or municipality name" },
+				custodianAgency: { type: "string", description: "Authoritative data custodian (e.g. 'PSA / PHIVOLCS / OCD')" },
+				referenceYear: { type: "number", description: "Baseline reference/census year (e.g. 2025)" },
+				license: { type: "string", description: "Data license or internal government authorization tag" },
+				sensitivity: { type: "string", description: "CIP sensitivity level (public, eoc_internal, restricted_cip)" },
+				infrastructureCsv: { type: "string", description: "Inline CSV text of local critical infrastructure assets" },
+				infrastructureCsvFile: { type: "string", description: "Optional path to local infrastructure CSV file" },
+				infrastructureGeoJSON: { type: "object", description: "Inline GeoJSON FeatureCollection of local infrastructure assets" },
+				populationCsv: { type: "string", description: "Inline CSV text of P-code population counts" },
+				populationCsvFile: { type: "string", description: "Optional path to local population CSV file" },
+				populationJson: { type: "array", items: { type: "object" }, description: "Inline P-code population records array" },
+				boundariesGeoJSON: { type: "object", description: "Inline GeoJSON FeatureCollection of administrative boundaries" },
+				boundariesFile: { type: "string", description: "Optional path to local boundaries GeoJSON file" },
+				fragilityOverrides: { type: "object", description: "Optional locally calibrated fragility overrides object" },
+				fragilityOverridesFile: { type: "string", description: "Optional path to fragility-overrides.json" },
+				repairRequested: { type: "boolean", description: "Opt-in RFC 7946 boundary geometry repair" },
+				outputDir: { type: "string", description: "Target directory when writeFiles=true" },
+				writeFiles: { type: "boolean", description: "Write manifest.json and normalized layers to outputDir (default: false)" },
+			},
+		},
+	},
+	{
+		name: "drr_country_data_audit",
+		description:
+			"Run a Pre-Disaster Data Quality & Readiness Scorecard across a Country Baseline Data Pack (boundaries, population freshness/P-code match, 9-sector Sendai Target D infrastructure blind spots, and fragility calibration status).",
+		inputSchema: {
+			type: "object",
+			properties: {
+				packDir: { type: "string", description: "Path to Country Baseline Data Pack directory containing manifest.json" },
+				pack: { type: "object", description: "Optional already-imported Country Pack object to audit in memory" },
+				expectedAdminLevel: { type: "number", description: "Optional expected administrative level (e.g. 2)" },
+				referenceTime: { type: "string", description: "Optional ISO-8601 reference timestamp for deterministic freshness checks" },
+			},
+		},
+	},
 ];
 
 function getAnnotatedTools() {
@@ -2024,6 +2068,17 @@ async function handleToolCall(name, args) {
 				reportedAt: args.reportedAt,
 				model: args.model,
 				samplePayload: args.samplePayload,
+			});
+		}
+
+		case "drr_country_data_import": {
+			return importCountryDataPack(args || {});
+		}
+
+		case "drr_country_data_audit": {
+			return auditCountryDataPack(args.packDir || args.pack, {
+				expectedAdminLevel: args.expectedAdminLevel,
+				referenceTime: args.referenceTime,
 			});
 		}
 

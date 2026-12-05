@@ -1,0 +1,10 @@
+id,name,sector,lat,lon,capacity,value_usd,taxonomy,occupancy,sensitivity
+phl_hosp_01,Vicente Sotto Memorial Medical Center,health,10.3075,123.8913,1200,45000000,C2,commercial,public
+phl_sch_01,Cebu City National Science High School,education,10.3120,123.8850,1800,6500000,C1_MODERATE_CODE,commercial,public
+phl_wat_01,Metro Cebu Water Treatment Plant,water,10.3350,123.9100,250000,18000000,C2,commercial,eoc_internal
+phl_trn_01,Mactan-Cebu Bridge Corridor,transportation,10.3150,123.9550,90000,62000000,C2,commercial,public
+phl_ene_01,Cebu Main Substation,energy,10.2980,123.9020,150000,22000000,S1,commercial,eoc_internal
+phl_tel_01,Region VII Emergency Comms Hub,telecommunications,10.3020,123.8960,50000,4200000,C1_MODERATE_CODE,commercial,eoc_internal
+phl_was_01,Cebu Wastewater Facility,waste_management,10.2850,123.8880,120000,,C1_PRE_CODE,commercial,eoc_internal
+phl_pro_01,Cebu Coastal Floodwall Sector A,protective_infrastructure,10.2900,123.9080,85000,14000000,C2,commercial,eoc_internal
+phl_eoc_01,Regional EOC Evacuation Complex,other_essential,10.3210,123.8940,3500,8500000,C2,commercial,public

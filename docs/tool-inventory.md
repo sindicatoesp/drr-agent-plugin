@@ -7,21 +7,21 @@
 - **Package**: `@sindicatoesp/drr-agent-plugin` v1.13.0
 - **Plugin Manifest**: `drr-analytics` v1.13.0
 - **MCP Server**: `drr-analytics-mcp` v1.13.0 (protocol `2024-11-05`)
-- **Git Branch**: `main`
-- **Reference Baseline Commit (`origin/dev`)**: `9a31833bdb6c28ef3ac90205733fa33a9cf92878`
-- **Current HEAD Commit**: `738093ddf2b3780f7feb7f2a39b420f26a5f1f2d`
-- **Registered MCP Tools**: 45
-- **Registered CLI Subcommands**: 45
-- **Library Modules (`lib/*.js`)**: 36
-- **Public Exports (`lib/index.js`)**: 289
-- **Skills (`skills/*/SKILL.md`)**: 19
+- **Git Branch**: `dev`
+- **Reference Baseline Commit (`origin/dev`)**: `527510af42aba2823609fcfdb5d94d01cd237683`
+- **Current HEAD Commit**: `527510af42aba2823609fcfdb5d94d01cd237683`
+- **Registered MCP Tools**: 47
+- **Registered CLI Subcommands**: 47
+- **Library Modules (`lib/*.js`)**: 37
+- **Public Exports (`lib/index.js`)**: 301
+- **Skills (`skills/*/SKILL.md`)**: 20
 - **Skills Manifest**: `skills-manifest.json`
-- **Test Suites (`tests/test-*.js`)**: 37
+- **Test Suites (`tests/test-*.js`)**: 38
 
 ### Documentation Reconciliation Note
-- **Historical 10-vs-11 discrepancy (`origin/dev`)**: `bin/mcp-server.js` registered 11 tools (including `drr_delta_docs`), whereas `docs/api-reference.md` documented 10 tools and omitted `drr_delta_docs`. Both `docs/api-reference.md` and `README.md` are now reconciled with the expanded registration baseline of **45 MCP tools**.
+- **Historical 10-vs-11 discrepancy (`origin/dev`)**: `bin/mcp-server.js` registered 11 tools (including `drr_delta_docs`), whereas `docs/api-reference.md` documented 10 tools and omitted `drr_delta_docs`. Both `docs/api-reference.md` and `README.md` are now reconciled with the expanded registration baseline of **47 MCP tools**.
 
-## Registered MCP Tools (45)
+## Registered MCP Tools (47)
 
 | # | Tool Name | Required Args | Optional Args | Test Mapping | Description |
 | :---: | :--- | :--- | :--- | :--- | :--- |
@@ -70,8 +70,10 @@
 | 43 | `drr_sitrep_reconcile` | — | `claims`, `previousSitRep`, `currentSitRep`, `options` | `tests/test-reconcile.js, tests/test-mcp-server.js` | Reconcile conflicting multi-source disaster impact claims (national authority, LGU, humanitarian cluster, modelled estimates) without silently collapsing figures, and/or compute a deterministic version-to-version SitRep diff with SHA-256 provenance. |
 | 44 | `drr_workflow_plan` | — | `goal`, `workflowId`, `context`, `availableInputs` | `tests/test-mcp-server.js` | Plan a goal-oriented DRR workflow (flood infrastructure risk, earthquake rapid impact, cyclone early warning, SitRep reconciliation, or anticipatory action trigger check) with action-tier permissions, missing-input clarification questions, and human-approval gates. |
 | 45 | `drr_gemini_analyze` | — | `mode`, `text`, `targetLanguage`, `audience`, `imageBase64`, `imageMimeType`, `source`, `authorityTier`, `country`, `reportedAt`, `model`, `samplePayload` | `tests/test-gemini.js, tests/test-mcp-server.js` | Invoke Google Gemini API (pure Node.js REST, zero external deps) for structured DRR field-report impact claim extraction (compatible with drr_sitrep_reconcile), multilingual CAP/SitRep brief translation with deterministic numeric-fidelity checks, or preliminary multimodal visual damage screening mapped to Sendai Target D sectors. Enforces unknown !== 0, C-03 Draft/unreviewed governance, secret redaction, and offline samplePayload support. |
+| 46 | `drr_country_data_import` | — | `iso3`, `countryName`, `custodianAgency`, `referenceYear`, `license`, `sensitivity`, `infrastructureCsv`, `infrastructureCsvFile`, `infrastructureGeoJSON`, `populationCsv`, `populationCsvFile`, `populationJson`, `boundariesGeoJSON`, `boundariesFile`, `fragilityOverrides`, `fragilityOverridesFile`, `repairRequested`, `outputDir`, `writeFiles` | `tests/test-mcp-server.js` | Import and validate local CSV/GeoJSON country baseline data (administrative boundaries, census population, critical infrastructure, calibrated fragility overrides) into a SHA-256 provenance-tracked Country Baseline Data Pack. |
+| 47 | `drr_country_data_audit` | — | `packDir`, `pack`, `expectedAdminLevel`, `referenceTime` | `tests/test-mcp-server.js` | Run a Pre-Disaster Data Quality & Readiness Scorecard across a Country Baseline Data Pack (boundaries, population freshness/P-code match, 9-sector Sendai Target D infrastructure blind spots, and fragility calibration status). |
 
-## Registered CLI Subcommands (45)
+## Registered CLI Subcommands (47)
 
 - `drr-tool fragility`
 - `drr-tool damage-scale-crosswalk`
@@ -118,8 +120,10 @@
 - `drr-tool sitrep-reconcile`
 - `drr-tool workflow-plan`
 - `drr-tool gemini-analyze`
+- `drr-tool country-data-import`
+- `drr-tool country-data-audit`
 
-## Library Modules (36)
+## Library Modules (37)
 
 - `lib/adam.js`
 - `lib/appraisal.js`
@@ -127,6 +131,7 @@
 - `lib/cap.js`
 - `lib/config.js`
 - `lib/contracts.js`
+- `lib/country-pack.js`
 - `lib/delta.js`
 - `lib/events.js`
 - `lib/fragility.js`
@@ -158,9 +163,10 @@
 - `lib/vulnerability.js`
 - `lib/workflows.js`
 
-## Knowledge Skills (19)
+## Knowledge Skills (20)
 
 - `skills/cap-governance-and-approval/SKILL.md`
+- `skills/country-baseline-data-pack/SKILL.md`
 - `skills/critical-infrastructure-overlay/SKILL.md`
 - `skills/delta-disaster-recording/SKILL.md`
 - `skills/drr-data-quality-and-provenance/SKILL.md`
@@ -180,7 +186,7 @@
 - `skills/undrr-hip-hazard-classification/SKILL.md`
 - `skills/vulnerability-matrix/SKILL.md`
 
-## Automated Test Suites (37)
+## Automated Test Suites (38)
 
 - `tests/test-adam.js`
 - `tests/test-agent-eval-harness.js`
@@ -189,6 +195,7 @@
 - `tests/test-cli-inventory.js`
 - `tests/test-config.js`
 - `tests/test-contracts-registry.js`
+- `tests/test-country-pack.js`
 - `tests/test-delta-uncertainty-appraisal.js`
 - `tests/test-delta.js`
 - `tests/test-dpg-compliance.js`
@@ -220,6 +227,6 @@
 - `tests/test-usgs.js`
 - `tests/test-vulnerability.js`
 
-## Public Exports from `lib/index.js` (289)
+## Public Exports from `lib/index.js` (301)
 
-`ADAM_COLLECTIONS`, `APPROVAL_STATUS_VALUES`, `APPROVED_RETENTION_POLICIES`, `AUTHORITY_TIERS`, `ActionPolicyGuard`, `AuthoritativeStateStore`, `CAP_XMLNS`, `CASCADING_HAZARD_PAIRS`, `COD_VALIDATION_METHOD_ID`, `COMMON_ALIASES`, `CONFIG`, `CONTRACT_SCHEMA_VERSION`, `DAMAGE_RATIO_WEIGHTS`, `DAMAGE_SCALE_CROSSWALK`, `DEFAULT_BENCHMARK_PATH`, `DEFAULT_FRESHNESS_THRESHOLDS_MS`, `DEFAULT_GEMINI_API_URL`, `DEFAULT_GEMINI_MODEL`, `DEFAULT_HAPI_BASE_URL`, `DEFAULT_HDX_CKAN_URL`, `DEFAULT_OVERPASS_URL`, `DEFAULT_PILLAR_WEIGHTS`, `DEFAULT_POLICY_GUARD`, `EVIDENCE_BASIS_VALUES`, `EXTERNAL_SYSTEM_CROSSWALK`, `FileCasStateStore`, `GDACS_FEED_URL`, `GEMINI_METHOD_ID`, `HDX_CKAN_CATALOG_METHOD_ID`, `HDX_HAPI_METHOD_ID`, `HDX_POLYGON_POP_METHOD_ID`, `HIP_CLUSTERS`, `HIP_CROSSWALK_VERSION`, `HIP_HAZARDS`, `HIP_HAZARD_MAP`, `HIP_TAXONOMY_VERSION`, `HIP_TYPES`, `HTTPS_KEEPALIVE_AGENT`, `HTTP_KEEPALIVE_AGENT`, `INFRA_OVERLAY_METHOD_ID`, `INTENSITY_UNIT_SPECS`, `InMemoryCasStateStore`, `MAX_BBOX_SPAN_DEG`, `MODEL_REGISTRY`, `MONITOR_SUMMARY_SCHEMA_VERSION`, `OPENMETEO_API_URL`, `OSM_INTERIM_INFRA_METHOD_ID`, `OSM_SENDAI_SECTOR_QUERIES`, `POLICY_VERSION`, `ProviderBudgetTracker`, `RECONCILE_METHOD_ID`, `REPORTING_ELIGIBILITY_VALUES`, `RESPONSE_SCHEMAS`, `RETRY_SCHEMA_VERSION`, `SEISMIC_FRAGILITY_PARAMS`, `SENDAI_CRITICAL_INFRASTRUCTURE`, `SENDAI_INFRA_SECTORS`, `SENDAI_REFERENCE`, `SENSORTHINGS_METHOD_ID`, `SEVERITY_METHOD_ID`, `SEVERITY_PHASES`, `SHAKEMAP_METHOD_ID`, `STAC_METHOD_ID`, `STATE_SCHEMA_VERSION`, `SUPPORTED_HAPI_RESOURCES`, `SUPPORTED_MODES`, `SUPPORTED_SCHEMA_VERSIONS`, `SYSTEM_INSTRUCTIONS`, `TARGET_C_SECTOR_LABELS`, `USGS_API_URL`, `VALID_B_SUBINDICATORS`, `VALID_CATEGORIES`, `VALID_CERTAINTIES`, `VALID_C_SUBINDICATORS`, `VALID_DAMAGE_SCALES`, `VALID_D_DAMAGE_INDICATORS`, `VALID_D_DISRUPTION_INDICATORS`, `VALID_FLOOD_OCCUPANCIES`, `VALID_MSG_TYPES`, `VALID_OSM_SECTORS`, `VALID_SCOPES`, `VALID_SEVERITIES`, `VALID_STATUSES`, `VALID_URGENCIES`, `VERIFICATION_STATUS_VALUES`, `WFP_ADAM_API_URL`, `WORKFLOW_CATALOG`, `XBD_DAMAGE_GRADES`, `aggregateBasinRainfall`, `analyzeFloodRisk`, `analyzeWithGemini`, `buildFdsnEventUrl`, `buildHdxCkanSearchUrl`, `buildHdxHapiUrl`, `buildOgcApiFeaturesUrl`, `buildOperationalContext`, `buildOverpassEndpointUrl`, `buildOverpassQuery`, `buildRelationalRecordBundle`, `buildSensorThingsUrl`, `buildStacSearchUrl`, `calculateBBox`, `calculateExpectedAnnualLoss`, `callDeltaMcp`, `callGeminiGenerateContent`, `checkDomainApplicability`, `checkForecastPersistence`, `classifyError`, `classifyNehrpVs30`, `classifyOsmTagsToSendaiSector`, `classifySendaiInfraSector`, `classifySeverityPhase`, `classifyStacAssets`, `classifyToolActionTier`, `computeAssessmentKey`, `computeBackoffDelayMs`, `computeCanonicalEventHash`, `computeEventIdentity`, `computeGeometryAreaSqKm`, `computePayloadHash`, `computePolygonOverlapFraction`, `computeRasterZonalStats`, `computeRingAreaSqKm`, `computeSnapshotHash`, `createAssessmentEnvelope`, `createEmptyLedgerState`, `createGeodesicBuffer`, `createProvenanceManifest`, `createSeededRng`, `createStateStore`, `crosswalkDamageScale`, `crosswalkHazard`, `detectAndRedactPii`, `diffSituationReports`, `dispatchWebhook`, `enforceTenantIsolation`, `erf`, `escapeXml`, `estimateHdxPolygonPopulation`, `estimatePgaFromMmi`, `estimatePgaFromMmiDetailed`, `evaluateActionPolicy`, `evaluateAgentClaimGrounding`, `evaluateFloodDamage`, `evaluateHdxLicense`, `evaluateHumanitarianSeverity`, `evaluateMitigationCostBenefit`, `evaluateSeismicFragility`, `evaluateSourceFreshness`, `evaluateVulnerabilityMatrix`, `evaluateWindDamage`, `executeReferenceScenario`, `executeWithRetry`, `exportLedgerState`, `extractCodProperties`, `extractImpactClaimsWithGemini`, `fetchAdamCollections`, `fetchDeltaDimensions`, `fetchDeltaDocs`, `fetchDeltaHazards`, `fetchExposureFromDelta`, `fetchJsonWithConfig`, `fetchWeatherForecast`, `findHipHazards`, `formatCapTimestamp`, `formatMonitorMarkdownSummary`, `generateAlertsIndexHtml`, `generateCapXml`, `generateEmergencyBrief`, `generateVisualSitRepHtml`, `geojsonToCapPolygon`, `getAllHipClusters`, `getAllHipHazards`, `getAllHipTypes`, `getHipHierarchy`, `getRegisteredMethod`, `haversineDistance`, `inferWorkflowId`, `ingestAdamFeed`, `ingestCriticalInfraOverlay`, `ingestFdsnShakeMap`, `ingestGdacsAlerts`, `ingestHdxHapiData`, `ingestOsmInterimCriticalInfra`, `ingestSensorThings`, `ingestStacHazardCatalog`, `ingestUsgsEarthquakes`, `ingestValidatedInundationGrid`, `isBlockedWebhookHost`, `isEventInCountry`, `isPointInGeometry`, `issueApprovalToken`, `listRegisteredMethods`, `loadBenchmarkSuite`, `loadEnv`, `loadMonitoringRules`, `lognormalCdf`, `lookupHip`, `mapAssetCategoryToSector`, `mapAssetToSendaiTargetC`, `mapEventType`, `mapHazardToHip`, `mapOutcomeToExitCode`, `matchAndDeduplicateEvents`, `migrateStateSchema`, `normalCdf`, `normalizeCriticalInfraOverlay`, `normalizeDepthValuesToMeters`, `normalizeExtractedClaims`, `normalizeHazardFamily`, `normalizeHazardIntensity`, `normalizeLongitude`, `normalizePgaToG`, `normalizeQcFlag`, `overlayCriticalInfraOnHazard`, `parseAdamFeatureCollection`, `parseAdamNullableNumber`, `parseEnvContent`, `parseFdsnShakeMapPayload`, `parseGdacsFeed`, `parseGeminiCandidateJson`, `parseHdxCkanSearchPayload`, `parseHdxHapiPayload`, `parseOverpassPayload`, `parseRetryAfterMs`, `parseSensorThingsPayload`, `parseShakeMapContours`, `parseShakeMapPgaGrid`, `parseShakeMapStations`, `parseStacCatalogPayload`, `parseUsgsFeed`, `planGoalWorkflow`, `pointInPolygonRing`, `pointOnSegment`, `prepareCapPublication`, `processQualifyingEvent`, `propagateUncertainty`, `purgeLedgerState`, `pushDraftDisasterRecord`, `reconcileAndDiffSitRep`, `reconcileImpactClaims`, `redactSensitiveObject`, `redactUrlSecrets`, `repairGeoJsonGeometry`, `resolveAdamCollection`, `resolveSensorUnit`, `revertEventDecision`, `ringCrossesAntimeridian`, `runBenchmarkSuite`, `runDualLayerEvaluation`, `runMonitoringCycle`, `runOnce`, `runReplayValidation`, `sanitizeForProvenanceHash`, `sanitizeUntrustedFeedText`, `scoreAgentTrajectory`, `screenDamageImageWithGemini`, `screenRiverDischarge`, `searchHdxCkanCatalog`, `segmentsIntersect`, `signedRingArea`, `spatialExposureJoin`, `startMonitoringDaemon`, `stripVolatileEventFields`, `summarizeDepthGrid`, `toSensorGeoJSON`, `toShakeMapGeoJSON`, `toStacFootprintGeoJSON`, `toUtcIsoWithOffset`, `transformCrs`, `transitionGovernanceState`, `translateBriefWithGemini`, `unwrapAntimeridianRing`, `validateCapXml`, `validateCodBoundaries`, `validateCoordinatePair`, `validateDeltaSchema`, `validateDestination`, `validateGeoJson`, `validateInputContract`, `validateLedgerStateSchema`, `validateMonitorConfig`, `validateRunRecord`, `validateSendaiSubmission`, `validateStacDepthGrid`, `validateTemporalInterval`, `validateXmlSafety`, `verifyApprovalToken`, `verifyNumericFidelity`
+`ADAM_COLLECTIONS`, `APPROVAL_STATUS_VALUES`, `APPROVED_RETENTION_POLICIES`, `AUTHORITY_TIERS`, `ActionPolicyGuard`, `AuthoritativeStateStore`, `CAP_XMLNS`, `CASCADING_HAZARD_PAIRS`, `COD_VALIDATION_METHOD_ID`, `COMMON_ALIASES`, `CONFIG`, `CONTRACT_SCHEMA_VERSION`, `COUNTRY_PACK_METHOD_ID`, `DAMAGE_RATIO_WEIGHTS`, `DAMAGE_SCALE_CROSSWALK`, `DEFAULT_BENCHMARK_PATH`, `DEFAULT_FRESHNESS_THRESHOLDS_MS`, `DEFAULT_GEMINI_API_URL`, `DEFAULT_GEMINI_MODEL`, `DEFAULT_HAPI_BASE_URL`, `DEFAULT_HDX_CKAN_URL`, `DEFAULT_OVERPASS_URL`, `DEFAULT_PILLAR_WEIGHTS`, `DEFAULT_POLICY_GUARD`, `EVIDENCE_BASIS_VALUES`, `EXTERNAL_SYSTEM_CROSSWALK`, `FileCasStateStore`, `GDACS_FEED_URL`, `GEMINI_METHOD_ID`, `HDX_CKAN_CATALOG_METHOD_ID`, `HDX_HAPI_METHOD_ID`, `HDX_POLYGON_POP_METHOD_ID`, `HIP_CLUSTERS`, `HIP_CROSSWALK_VERSION`, `HIP_HAZARDS`, `HIP_HAZARD_MAP`, `HIP_TAXONOMY_VERSION`, `HIP_TYPES`, `HTTPS_KEEPALIVE_AGENT`, `HTTP_KEEPALIVE_AGENT`, `INFRA_OVERLAY_METHOD_ID`, `INTENSITY_UNIT_SPECS`, `InMemoryCasStateStore`, `MAX_BBOX_SPAN_DEG`, `MODEL_REGISTRY`, `MONITOR_SUMMARY_SCHEMA_VERSION`, `OPENMETEO_API_URL`, `OSM_INTERIM_INFRA_METHOD_ID`, `OSM_SENDAI_SECTOR_QUERIES`, `POLICY_VERSION`, `ProviderBudgetTracker`, `RECONCILE_METHOD_ID`, `REPORTING_ELIGIBILITY_VALUES`, `RESPONSE_SCHEMAS`, `RETRY_SCHEMA_VERSION`, `SEISMIC_FRAGILITY_PARAMS`, `SENDAI_CRITICAL_INFRASTRUCTURE`, `SENDAI_INFRA_SECTORS`, `SENDAI_REFERENCE`, `SENSORTHINGS_METHOD_ID`, `SEVERITY_METHOD_ID`, `SEVERITY_PHASES`, `SHAKEMAP_METHOD_ID`, `STAC_METHOD_ID`, `STATE_SCHEMA_VERSION`, `SUPPORTED_HAPI_RESOURCES`, `SUPPORTED_MODES`, `SUPPORTED_SCHEMA_VERSIONS`, `SYSTEM_INSTRUCTIONS`, `TARGET_C_SECTOR_LABELS`, `USGS_API_URL`, `VALID_B_SUBINDICATORS`, `VALID_CATEGORIES`, `VALID_CERTAINTIES`, `VALID_C_SUBINDICATORS`, `VALID_DAMAGE_SCALES`, `VALID_D_DAMAGE_INDICATORS`, `VALID_D_DISRUPTION_INDICATORS`, `VALID_FLOOD_OCCUPANCIES`, `VALID_MSG_TYPES`, `VALID_OSM_SECTORS`, `VALID_SCOPES`, `VALID_SEVERITIES`, `VALID_STATUSES`, `VALID_URGENCIES`, `VERIFICATION_STATUS_VALUES`, `WFP_ADAM_API_URL`, `WORKFLOW_CATALOG`, `XBD_DAMAGE_GRADES`, `aggregateBasinRainfall`, `analyzeFloodRisk`, `analyzeWithGemini`, `auditCountryDataPack`, `buildFdsnEventUrl`, `buildHdxCkanSearchUrl`, `buildHdxHapiUrl`, `buildOgcApiFeaturesUrl`, `buildOperationalContext`, `buildOverpassEndpointUrl`, `buildOverpassQuery`, `buildPopulationLookup`, `buildRelationalRecordBundle`, `buildSensorThingsUrl`, `buildStacSearchUrl`, `calculateBBox`, `calculateExpectedAnnualLoss`, `callDeltaMcp`, `callGeminiGenerateContent`, `checkDomainApplicability`, `checkForecastPersistence`, `classifyError`, `classifyNehrpVs30`, `classifyOsmTagsToSendaiSector`, `classifySendaiInfraSector`, `classifySeverityPhase`, `classifyStacAssets`, `classifyToolActionTier`, `computeAssessmentKey`, `computeBackoffDelayMs`, `computeCanonicalEventHash`, `computeEventIdentity`, `computeGeometryAreaSqKm`, `computePayloadHash`, `computePolygonOverlapFraction`, `computeRasterZonalStats`, `computeRingAreaSqKm`, `computeSnapshotHash`, `convertInfrastructureCsvToGeoJson`, `convertPopulationCsvToRecords`, `createAssessmentEnvelope`, `createEmptyLedgerState`, `createGeodesicBuffer`, `createProvenanceManifest`, `createSeededRng`, `createStateStore`, `crosswalkDamageScale`, `crosswalkHazard`, `detectAndRedactPii`, `diffSituationReports`, `dispatchWebhook`, `enforceTenantIsolation`, `erf`, `escapeXml`, `estimateHdxPolygonPopulation`, `estimatePgaFromMmi`, `estimatePgaFromMmiDetailed`, `evaluateActionPolicy`, `evaluateAgentClaimGrounding`, `evaluateFloodDamage`, `evaluateHdxLicense`, `evaluateHumanitarianSeverity`, `evaluateMitigationCostBenefit`, `evaluateSeismicFragility`, `evaluateSourceFreshness`, `evaluateVulnerabilityMatrix`, `evaluateWindDamage`, `executeReferenceScenario`, `executeWithRetry`, `exportLedgerState`, `extractCodProperties`, `extractImpactClaimsWithGemini`, `fetchAdamCollections`, `fetchDeltaDimensions`, `fetchDeltaDocs`, `fetchDeltaHazards`, `fetchExposureFromDelta`, `fetchJsonWithConfig`, `fetchWeatherForecast`, `findHipHazards`, `formatCapTimestamp`, `formatMonitorMarkdownSummary`, `generateAlertsIndexHtml`, `generateCapXml`, `generateEmergencyBrief`, `generateVisualSitRepHtml`, `geojsonToCapPolygon`, `getAllHipClusters`, `getAllHipHazards`, `getAllHipTypes`, `getHipHierarchy`, `getRegisteredMethod`, `haversineDistance`, `importCountryDataPack`, `inferWorkflowId`, `ingestAdamFeed`, `ingestCriticalInfraOverlay`, `ingestFdsnShakeMap`, `ingestGdacsAlerts`, `ingestHdxHapiData`, `ingestOsmInterimCriticalInfra`, `ingestSensorThings`, `ingestStacHazardCatalog`, `ingestUsgsEarthquakes`, `ingestValidatedInundationGrid`, `isBlockedWebhookHost`, `isEventInCountry`, `isPointInGeometry`, `issueApprovalToken`, `listRegisteredMethods`, `loadBenchmarkSuite`, `loadCountryDataPack`, `loadEnv`, `loadMonitoringRules`, `lognormalCdf`, `lookupHip`, `mapAssetCategoryToSector`, `mapAssetToSendaiTargetC`, `mapEventType`, `mapHazardToHip`, `mapOutcomeToExitCode`, `matchAndDeduplicateEvents`, `migrateStateSchema`, `normalCdf`, `normalizeCriticalInfraOverlay`, `normalizeDepthValuesToMeters`, `normalizeExtractedClaims`, `normalizeHazardFamily`, `normalizeHazardIntensity`, `normalizeLongitude`, `normalizePgaToG`, `normalizeQcFlag`, `overlayCriticalInfraOnHazard`, `parseAdamFeatureCollection`, `parseAdamNullableNumber`, `parseCsvText`, `parseEnvContent`, `parseFdsnShakeMapPayload`, `parseGdacsFeed`, `parseGeminiCandidateJson`, `parseHdxCkanSearchPayload`, `parseHdxHapiPayload`, `parseOverpassPayload`, `parseRetryAfterMs`, `parseSensorThingsPayload`, `parseShakeMapContours`, `parseShakeMapPgaGrid`, `parseShakeMapStations`, `parseStacCatalogPayload`, `parseUsgsFeed`, `planGoalWorkflow`, `pointInPolygonRing`, `pointOnSegment`, `prepareCapPublication`, `processQualifyingEvent`, `propagateUncertainty`, `purgeLedgerState`, `pushDraftDisasterRecord`, `reconcileAndDiffSitRep`, `reconcileImpactClaims`, `redactSensitiveObject`, `redactUrlSecrets`, `registerCountryPackFragilityOverrides`, `registerLocalMethod`, `repairGeoJsonGeometry`, `resolveAdamCollection`, `resolveBaselineLayer`, `resolveSensorUnit`, `revertEventDecision`, `ringCrossesAntimeridian`, `runBenchmarkSuite`, `runDualLayerEvaluation`, `runMonitoringCycle`, `runOnce`, `runReplayValidation`, `sanitizeForProvenanceHash`, `sanitizeUntrustedFeedText`, `scoreAgentTrajectory`, `screenDamageImageWithGemini`, `screenRiverDischarge`, `searchHdxCkanCatalog`, `segmentsIntersect`, `signedRingArea`, `spatialExposureJoin`, `startMonitoringDaemon`, `stripVolatileEventFields`, `summarizeDepthGrid`, `toSensorGeoJSON`, `toShakeMapGeoJSON`, `toStacFootprintGeoJSON`, `toUtcIsoWithOffset`, `transformCrs`, `transitionGovernanceState`, `translateBriefWithGemini`, `unregisterLocalMethod`, `unwrapAntimeridianRing`, `validateCapXml`, `validateCodBoundaries`, `validateCoordinatePair`, `validateDeltaSchema`, `validateDestination`, `validateGeoJson`, `validateInputContract`, `validateLedgerStateSchema`, `validateMonitorConfig`, `validateRunRecord`, `validateSendaiSubmission`, `validateStacDepthGrid`, `validateTemporalInterval`, `validateXmlSafety`, `verifyApprovalToken`, `verifyNumericFidelity`
