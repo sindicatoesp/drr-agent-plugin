@@ -1,6 +1,8 @@
 # DRR Agent Plugin — Validation & Benchmark Results
 
-> Auto-generated directly from executable verification suites by `scripts/generate-validation-report.js` (package `@sindicatoesp/drr-agent-plugin` v1.10.0).
+> Auto-generated directly from executable verification suites by `scripts/generate-validation-report.js` (package `@sindicatoesp/drr-agent-plugin` v1.13.0).
+>
+> **Maturity Notice**: SCREENING AND PROTOTYPING ONLY — NOT OPERATIONALLY CERTIFIED (L4–L6 pending).
 
 ## Verification vs. Validation Distinction
 
@@ -33,11 +35,12 @@
 
 ## 2. L3 Multi-Event Historical Hindcast Corpus (`tests/validation/historical-hindcasts.json`)
 
-* **Events Evaluated**: 8
+* **Events Evaluated**: 8 (retrospective corpus, not a held-out validation split)
 * **Within Observed MDR Band**: 8/8 (100%)
 * **Uncertainty Interval Coverage**: 8/8 (100%)
 * **Mean Absolute MDR Error (vs. Band Midpoint)**: `0.034`
 * **Corpus Snapshot Hash (SHA-256)**: `ddd24a3365aa4bb3583229f06bfc6c65c431d5be6095e6150ea9da1e7eed9b43`
+* **Qualification**: Observed reconnaissance MDR bands span widths of `0.33–0.45` across `n=8` events; 100% within-band screening results reflect wide order-of-magnitude intervals rather than locally calibrated predictive accuracy or statistical confidence bounds.
 
 | Event ID | ISO3 | Year | Hazard | Modelled MDR | Observed MDR Band | Abs Error | In Band | Uncertainty Covered |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -54,8 +57,9 @@
 
 ## 3. L3 Forecast-based Financing (FbF) Trigger Skill Verification
 
-* **Contingency Table** (4 cases): Hits=`2`, Misses=`0`, False Alarms=`0`, Correct Negatives=`2`
+* **Contingency Table** (4 cases: 2 historical + 2 synthetic/baseline negatives): Hits=`2`, Misses=`0`, False Alarms=`0`, Correct Negatives=`2`
 * **Skill Metrics**: POD=`1`, FAR=`0`, CSI=`1`, Accuracy=`1`
+* **Qualification**: `1.0` skill metrics across `n=4` cases verify deterministic trigger-policy and persistence-gate logic rather than operational meteorological forecast skill.
 * **C-05 Invariant**: All cases returned `depthStatus: "depth_unavailable"` and `estimatedInundationDepthMeters: null`.
 
 ---
@@ -87,7 +91,7 @@ Exercises full deterministic chain: `spatialExposureJoin` → `overlayCriticalIn
 
 ## 6. GeoDisaster Agentic Benchmark Suite (`tests/benchmarks/geodisaster-scenarios.json`)
 
-Scored via `runDualLayerEvaluation()` separating deterministic tool analytics from agent orchestration & narrative claim-grounding. The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked separately as the next evaluation milestone.
+Scored via `runDualLayerEvaluation()` separating deterministic tool analytics from agent orchestration & narrative claim-grounding (`evaluationCategory: deterministic_fixture_check`, `liveAgentExecuted: false`, `validationMaturity: L0-L2_software_and_fixture_verification`). The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked separately as the next evaluation milestone.
 
 | Scenario ID | Category | Deterministic Analytics Score | Reference Orchestration Score | Diagnosis |
 | :--- | :--- | :---: | :---: | :--- |

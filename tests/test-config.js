@@ -2,6 +2,8 @@ const assert = require("assert");
 const {
 	parseEnvContent,
 	CONFIG,
+	DEPLOYMENT_PROFILES,
+	resolveDeploymentProfile,
 	isBlockedWebhookHost,
 	redactUrlSecrets,
 	HTTP_KEEPALIVE_AGENT,
@@ -60,6 +62,62 @@ const redacted = redactUrlSecrets(secretUrl);
 assert(!redacted.includes("super_secret_key_999"), "apikey value must be redacted");
 assert(!redacted.includes("tok_abc"), "token value must be redacted");
 assert(redacted.includes("REDACTED"), "Redacted placeholder must be present");
+
+// 5. Test Deployment Safety Profiles (resolveDeploymentProfile)
+assert.strictEqual(Object.keys(DEPLOYMENT_PROFILES).length, 4);
+
+const defaultProfile = resolveDeploymentProfile({});
+assert.strictEqual(defaultProfile.profile, "shadow-draft-only");
+assert.strictEqual(defaultProfile.explicit, false);
+assert.strictEqual(defaultProfile.offlineMode, false);
+assert.strictEqual(defaultProfile.productionPublishEnabled, false);
+
+const inferredOffline = resolveDeploymentProfile({ DRR_OFFLINE_MODE: "true" });
+assert.strictEqual(inferredOffline.profile, "offline-review");
+assert.strictEqual(inferredOffline.offlineMode, true);
+assert.strictEqual(inferredOffline.capabilities.allowNetworkRead, false);
+
+const inferredProd = resolveDeploymentProfile({ DRR_ENABLE_PRODUCTION_PUBLISH: "true" });
+assert.strictEqual(inferredProd.profile, "authorized-production");
+assert.strictEqual(inferredProd.productionPublishEnabled, true);
+
+const explicitDraft = resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "authorized-draft" });
+assert.strictEqual(explicitDraft.profile, "authorized-draft");
+assert.strictEqual(explicitDraft.explicit, true);
+assert.strictEqual(explicitDraft.capabilities.allowDraftWrites, true);
+assert.strictEqual(explicitDraft.capabilities.allowProductionPublish, false);
+
+const explicitOffline = resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "offline-review" });
+assert.strictEqual(explicitOffline.offlineMode, true);
+
+assert.throws(
+	() => resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "magic-prod" }),
+	(err) => err.code === "INVALID_DEPLOYMENT_PROFILE",
+);
+assert.throws(
+	() => resolveDeploymentProfile({ DRR_OFFLINE_MODE: "true", DRR_ENABLE_PRODUCTION_PUBLISH: "true" }),
+	(err) => err.code === "CONFLICTING_DEPLOYMENT_PROFILE",
+);
+assert.throws(
+	() => resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "shadow-draft-only", DRR_ENABLE_PRODUCTION_PUBLISH: "true" }),
+	(err) => err.code === "CONFLICTING_DEPLOYMENT_PROFILE",
+);
+assert.throws(
+	() => resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "authorized-draft", DRR_ENABLE_PRODUCTION_PUBLISH: "true" }),
+	(err) => err.code === "CONFLICTING_DEPLOYMENT_PROFILE",
+);
+assert.throws(
+	() => resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "offline-review", DRR_ENABLE_PRODUCTION_PUBLISH: "true" }),
+	(err) => err.code === "CONFLICTING_DEPLOYMENT_PROFILE",
+);
+assert.throws(
+	() => resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "authorized-production" }),
+	(err) => err.code === "CONFLICTING_DEPLOYMENT_PROFILE",
+);
+assert.throws(
+	() => resolveDeploymentProfile({ DRR_DEPLOYMENT_PROFILE: "authorized-production", DRR_OFFLINE_MODE: "true", DRR_ENABLE_PRODUCTION_PUBLISH: "true" }),
+	(err) => err.code === "CONFLICTING_DEPLOYMENT_PROFILE",
+);
 
 console.log("✅ Configuration tests passed!");
 

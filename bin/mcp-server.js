@@ -18,7 +18,8 @@ const { fetchWeatherForecast } = require("../lib/openmeteo");
 const { aggregateBasinRainfall, screenRiverDischarge } = require("../lib/hydro");
 const { pushDraftDisasterRecord, fetchExposureFromDelta, fetchDeltaDocs, validateDeltaSchema } = require("../lib/delta");
 const { runOnce, runMonitoringCycle } = require("../lib/monitor");
-const { validateInputContract, createProvenanceManifest } = require("../lib/contracts");
+const { validateInputContract, createProvenanceManifest, MATURITY_BANNER } = require("../lib/contracts");
+const { resolveDeploymentProfile } = require("../lib/config");
 const { listRegisteredMethods, checkDomainApplicability } = require("../lib/registry");
 const { runReplayValidation } = require("../lib/replay");
 const { validateSendaiSubmission } = require("../lib/sendai");
@@ -2091,6 +2092,7 @@ async function handleToolCall(name, args) {
 const MAX_RPC_LINE_BYTES = 16 * 1024 * 1024; // 16 MB max JSON-RPC message size
 
 if (require.main === module) {
+	resolveDeploymentProfile();
 	const rl = readline.createInterface({
 		input: process.stdin,
 		output: process.stdout,
@@ -2139,7 +2141,12 @@ if (require.main === module) {
 					sendResponse(id, {
 						protocolVersion: PROTOCOL_VERSION,
 						capabilities: { tools: {}, prompts: {}, resources: {} },
-						serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+						serverInfo: {
+							name: SERVER_NAME,
+							version: SERVER_VERSION,
+							maturityNotice: MATURITY_BANNER,
+							deploymentProfile: resolveDeploymentProfile().profile,
+						},
 					});
 					break;
 

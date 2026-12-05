@@ -40,10 +40,12 @@ function listFilesSorted(relDir, filterFn) {
 
 const TEST_MAPPING = {
 	drr_gdacs_fetch: "tests/test-monitor.js, tests/test-security-cap.js, tests/test-mcp-server.js",
-	drr_usgs_earthquake_fetch: "tests/test-usgs.js, tests/test-mcp-server.js",
+	drr_adam_fetch: "tests/test-adam.js, tests/test-harness-eval.js, tests/test-mcp-server.js",
+	drr_usgs_earthquake_fetch: "tests/test-usgs.js, tests/test-mcp-cli-parity.js, tests/test-mcp-server.js",
 	drr_openmeteo_forecast: "tests/test-openmeteo.js, tests/test-mcp-server.js",
 	drr_spatial_exposure_join: "tests/test-spatial.js, tests/test-spatial-hydro.js",
-	drr_fragility_eval: "tests/test-fragility.js, tests/test-contracts-registry.js, tests/test-mcp-server.js",
+	drr_fragility_eval: "tests/test-fragility.js, tests/test-contracts-registry.js, tests/test-mcp-cli-parity.js, tests/test-mcp-server.js",
+	drr_damage_scale_crosswalk: "tests/test-fragility.js, tests/test-mcp-cli-parity.js, tests/test-mcp-server.js",
 	drr_vulnerability_matrix_calc: "tests/test-vulnerability.js, tests/test-hindcast-regression.js",
 	drr_cap_alert_generate_validate: "tests/test-cap.js, tests/test-security-cap.js, tests/test-mcp-server.js",
 	drr_cap_publish: "tests/test-security-cap.js, tests/test-mcp-server.js",
@@ -80,7 +82,10 @@ const TEST_MAPPING = {
 	drr_humanitarian_severity_assess: "tests/test-severity.js, tests/test-mcp-server.js",
 	drr_benchmark_run: "tests/test-benchmarks.js, tests/test-agent-eval-harness.js, tests/test-mcp-server.js",
 	drr_sitrep_reconcile: "tests/test-reconcile.js, tests/test-mcp-server.js",
+	drr_workflow_plan: "tests/test-end-user-workflows.js, tests/test-mcp-server.js",
 	drr_gemini_analyze: "tests/test-gemini.js, tests/test-mcp-server.js",
+	drr_country_data_import: "tests/test-country-pack.js, tests/test-mcp-cli-parity.js, tests/test-mcp-server.js",
+	drr_country_data_audit: "tests/test-country-pack.js, tests/test-mcp-cli-parity.js, tests/test-mcp-server.js",
 };
 
 const WRITE_GATED_TOOLS = new Set(["drr_cap_publish", "drr_delta_push_draft_record"]);

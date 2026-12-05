@@ -114,6 +114,37 @@ if (!fs.existsSync(path.join(ROOT, "AGENTS.md"))) {
 	pass("AGENTS.md engineering instructions present");
 }
 
+// 5. Documentation & Validation Report Consistency
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const skillDirs = fs
+	.readdirSync(path.join(ROOT, "skills"))
+	.filter((name) => fs.statSync(path.join(ROOT, "skills", name)).isDirectory());
+const testFiles = fs
+	.readdirSync(path.join(ROOT, "tests"))
+	.filter((name) => name.startsWith("test-") && name.endsWith(".js"));
+
+const docChecks = [
+	{ file: "docs/validation-results.md", expected: `v${pkg.version}`, label: "package version" },
+	{ file: "PRIVACY.md", expected: `${TOOLS.length} tools`, label: "MCP tool count" },
+	{ file: "docs/operational-playbook.md", expected: `${skillDirs.length} DRR skills`, label: "skill count" },
+	{ file: "README.md", expected: `${libFiles.length} JS modules`, label: "lib module count" },
+	{ file: "README.md", expected: `${skillDirs.length} skills`, label: "README skill count" },
+	{ file: "README.md", expected: `${testFiles.length} test suites`, label: "README test suite count" },
+];
+
+let docDriftCount = 0;
+for (const dc of docChecks) {
+	const full = path.join(ROOT, dc.file);
+	const text = fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+	if (!text.includes(dc.expected)) {
+		docDriftCount++;
+		fail(`Documentation drift in ${dc.file}: expected '${dc.expected}' (${dc.label})`);
+	}
+}
+if (docDriftCount === 0) {
+	pass(`Documentation & validation report consistency verified (${docChecks.length} checks)`);
+}
+
 console.log("====================================================");
 if (errors.length > 0) {
 	console.error(`❌ ARCH CHECK FAILED (${errors.length} error(s))`);

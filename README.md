@@ -51,7 +51,7 @@ drr-agent-plugin/
 │   ├── mcp-server.js           # Zero-dependency Node.js MCP server (47 active tools)
 │   ├── cli.js                  # Direct CLI for shell & CI/CD (47 subcommands)
 │   └── serve.js                # Local static preview server
-├── lib/                        # Pure stdlib computational & governance modules (36 JS modules + HIP data)
+├── lib/                        # Pure stdlib computational & governance modules (37 JS modules + HIP data)
 │   ├── contracts.js            # Input contracts, unit conversions, C-03 provenance manifests (R-02/R-03)
 │   ├── registry.js             # Scientific method registry & illustrative vs production gate (R-04)
 │   ├── replay.js               # Frozen-input synthetic, L2 reference & L3 geospatial hindcast replay validation (R-05)
@@ -93,7 +93,7 @@ drr-agent-plugin/
 │   ├── install-git-hook.js     # Pre-commit hook installer
 │   └── next-version.js         # Automated SemVer calculator for dev -> main releases
 ├── docs/
-│   ├── skills-guide.md         # End-user prompt examples & specific use cases for all 19 skills
+│   ├── skills-guide.md         # End-user prompt examples & specific use cases for all 20 skills
 │   ├── api-reference.md        # 47 MCP tools & 47 CLI subcommands specification
 │   ├── tool-inventory.md       # Programmatically generated capability & test inventory
 │   ├── methodology.md          # Scientific equations, bounds & C-01..C-08 governance
@@ -103,6 +103,7 @@ drr-agent-plugin/
 │   └── platforms/              # Platform setup guides (Antigravity, Claude, Cursor, Copilot, OpenCode)
 ├── skills/                     # 20 Reusable AI Agent Skills (SKILL.md)
 │   ├── cap-governance-and-approval/
+│   ├── country-baseline-data-pack/
 │   ├── critical-infrastructure-overlay/
 │   ├── delta-disaster-recording/
 │   ├── drr-data-quality-and-provenance/
@@ -122,7 +123,7 @@ drr-agent-plugin/
 │   ├── undrr-hip-hazard-classification/
 │   └── vulnerability-matrix/
 ├── examples/                   # Executable real-world scenarios & fixtures
-└── tests/                      # Full automated test suite (33 test suites + benchmarks/ + validation/)
+└── tests/                      # Full automated test suite (39 test suites + benchmarks/ + validation/)
     ├── benchmarks/
     │   └── geodisaster-scenarios.json
     ├── validation/
@@ -235,6 +236,8 @@ Each skill in `skills/*/SKILL.md` encodes DRR scientific guardrails, tool orches
 ---
 
 ## Validation Maturity & Evidence Status (L0–L6)
+
+> **Maturity Notice**: `SCREENING AND PROTOTYPING ONLY — NOT OPERATIONALLY CERTIFIED`. L4 (independent domain review), L5 (institutional shadow pilot), and L6 (operational decision support) remain pending.
 
 `drr-agent-plugin` is a **deterministic DRR analytics and decision-support toolkit**—not an autonomously authorized emergency broadcast or official reporting system. **Verification in CI (L0–L2)** confirms that software, schemas, and formulas match their published specifications; it does **not** by itself establish real-world impact accuracy. Published L2/L3 metrics and benchmark outputs are generated directly from code in **[docs/validation-results.md](docs/validation-results.md)** (see also **[docs/methodology.md](docs/methodology.md#7-validation-maturity-ladder-l0l6--scope-boundaries)** and the **[Code-Enforced vs. Prompt-Only Guardrail Matrix](docs/methodology.md#10-guardrail-enforcement-matrix-code-enforced-vs-skill-prompt-only)**):
 
