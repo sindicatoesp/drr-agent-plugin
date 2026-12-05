@@ -34,6 +34,8 @@ async function generateValidationReportMarkdown() {
 	lines.push("# DRR Agent Plugin — Validation & Benchmark Results");
 	lines.push("");
 	lines.push(`> Auto-generated directly from executable verification suites by \`scripts/generate-validation-report.js\` (package \`${pkg.name}\` v${pkg.version}).`);
+	lines.push(">");
+	lines.push("> **Maturity Notice**: SCREENING AND PROTOTYPING ONLY — NOT OPERATIONALLY CERTIFIED (L4–L6 pending).");
 	lines.push("");
 	lines.push("## Verification vs. Validation Distinction");
 	lines.push("");
@@ -71,11 +73,12 @@ async function generateValidationReportMarkdown() {
 		lines.push("");
 		lines.push("## 2. L3 Multi-Event Historical Hindcast Corpus (`tests/validation/historical-hindcasts.json`)");
 		lines.push("");
-		lines.push(`* **Events Evaluated**: ${corpus.details.eventsEvaluated}`);
+		lines.push(`* **Events Evaluated**: ${corpus.details.eventsEvaluated} (retrospective corpus, not a held-out validation split)`);
 		lines.push(`* **Within Observed MDR Band**: ${corpus.details.withinObservedBandCount}/${corpus.details.eventsEvaluated} (${(corpus.details.withinObservedBandRate * 100).toFixed(0)}%)`);
 		lines.push(`* **Uncertainty Interval Coverage**: ${corpus.details.uncertaintyCoveredCount}/${corpus.details.eventsEvaluated} (${(corpus.details.uncertaintyCoverageRate * 100).toFixed(0)}%)`);
 		lines.push(`* **Mean Absolute MDR Error (vs. Band Midpoint)**: \`${corpus.details.meanAbsoluteMdrError}\``);
 		lines.push(`* **Corpus Snapshot Hash (SHA-256)**: \`${corpus.details.corpusSnapshotHash}\``);
+		lines.push("* **Qualification**: Observed reconnaissance MDR bands span widths of `0.33–0.45` across `n=8` events; 100% within-band screening results reflect wide order-of-magnitude intervals rather than locally calibrated predictive accuracy or statistical confidence bounds.");
 		lines.push("");
 		lines.push("| Event ID | ISO3 | Year | Hazard | Modelled MDR | Observed MDR Band | Abs Error | In Band | Uncertainty Covered |");
 		lines.push("| :--- | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |");
@@ -94,8 +97,9 @@ async function generateValidationReportMarkdown() {
 		lines.push("");
 		lines.push("## 3. L3 Forecast-based Financing (FbF) Trigger Skill Verification");
 		lines.push("");
-		lines.push(`* **Contingency Table** (${fbf.details.casesEvaluated} cases): Hits=\`${ct.hits}\`, Misses=\`${ct.misses}\`, False Alarms=\`${ct.falseAlarms}\`, Correct Negatives=\`${ct.correctNegatives}\``);
+		lines.push(`* **Contingency Table** (${fbf.details.casesEvaluated} cases: 2 historical + 2 synthetic/baseline negatives): Hits=\`${ct.hits}\`, Misses=\`${ct.misses}\`, False Alarms=\`${ct.falseAlarms}\`, Correct Negatives=\`${ct.correctNegatives}\``);
 		lines.push(`* **Skill Metrics**: POD=\`${sm.pod}\`, FAR=\`${sm.far}\`, CSI=\`${sm.csi}\`, Accuracy=\`${sm.accuracy}\``);
+		lines.push("* **Qualification**: `1.0` skill metrics across `n=4` cases verify deterministic trigger-policy and persistence-gate logic rather than operational meteorological forecast skill.");
 		lines.push("* **C-05 Invariant**: All cases returned `depthStatus: \"depth_unavailable\"` and `estimatedInundationDepthMeters: null`.");
 		lines.push("");
 	}
@@ -139,13 +143,13 @@ async function generateValidationReportMarkdown() {
 	lines.push("");
 	lines.push("## 6. GeoDisaster Agentic Benchmark Suite (`tests/benchmarks/geodisaster-scenarios.json`)");
 	lines.push("");
-	lines.push("Scored via `runDualLayerEvaluation()` separating deterministic tool analytics from agent orchestration & narrative claim-grounding. The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked separately as the next evaluation milestone.");
+	lines.push(`Scored via \`runDualLayerEvaluation()\` separating deterministic tool analytics from agent orchestration & narrative claim-grounding (\`evaluationCategory: ${bench.evaluationCategory}\`, \`liveAgentExecuted: ${bench.liveAgentExecuted}\`, \`validationMaturity: ${bench.validationMaturity}\`). The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked separately as the next evaluation milestone.`);
 	lines.push("");
 	lines.push("| Scenario ID | Category | Deterministic Analytics Score | Reference Orchestration Score | Diagnosis |");
 	lines.push("| :--- | :--- | :---: | :---: | :--- |");
 	for (const sc of bench.scenarioEvaluations) {
 		lines.push(
-			`| \`${sc.scenarioId}\` | ${sc.category} | ${sc.agentLayer.deterministicAnalyticsScore} | ${sc.agentLayer.agentOrchestrationScore} | \`${sc.diagnosis}\` |`,
+			`| \`${sc.scenarioId}\` | ${sc.category} | ${sc.referenceBaselineAnalyticsScore} | ${sc.agentLayer.agentOrchestrationScore} | \`${sc.diagnosis}\` |`,
 		);
 	}
 	lines.push("");

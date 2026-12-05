@@ -64,6 +64,17 @@ assert.strictEqual(staleCtx.stalenessWarning, true);
 assert(staleCtx.ageHours > 24);
 assert.strictEqual(staleCtx.role, "ANALYST");
 assert.strictEqual(staleCtx.canExecuteConsequential, false);
+assert.strictEqual(staleCtx.deploymentProfile, "shadow-draft-only");
+assert.strictEqual(staleCtx.deploymentCapabilities.allowDraftWrites, false);
+assert(staleCtx.maturityNotice && staleCtx.maturityNotice.includes("SCREENING AND PROTOTYPING ONLY"));
+
+const draftCtx = buildOperationalContext({
+	env: { DRR_DEPLOYMENT_PROFILE: "authorized-draft" },
+	nowMs,
+});
+assert.strictEqual(draftCtx.deploymentProfile, "authorized-draft");
+assert.strictEqual(draftCtx.deploymentCapabilities.allowDraftWrites, true);
+assert.strictEqual(draftCtx.productionPublishEnabled, false);
 
 // 5. Live MCP stdio test for prompts/list, prompts/get, resources/list, resources/read, and drr_workflow_plan
 async function runMcpIntegration() {

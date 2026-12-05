@@ -41,11 +41,21 @@ const { runBenchmarkSuite } = require("../lib/benchmarks");
 const { reconcileAndDiffSitRep } = require("../lib/reconcile");
 const { analyzeWithGemini } = require("../lib/gemini");
 const { importCountryDataPack, auditCountryDataPack } = require("../lib/country-pack");
+const { resolveDeploymentProfile } = require("../lib/config");
+const { MATURITY_BANNER } = require("../lib/contracts");
 const pkg = require("../package.json");
 
 function printHelp() {
+	let profileLabel = "unknown";
+	try {
+		profileLabel = resolveDeploymentProfile().profile;
+	} catch (err) {
+		profileLabel = `INVALID (${err.message})`;
+	}
 	console.log(`
 DRR Analytics & Agent Plugin CLI v${pkg.version}
+Notice: ${MATURITY_BANNER}
+Active Deployment Profile: ${profileLabel}
 Disaster Risk Reduction Tools: GDACS, USGS, FDSN-WS/ShakeMap, Open-Meteo, OGC SensorThings, STAC EO Grids, Sendai Infra Overlay, OSM Interim Infra, HDX/HAPI & COD-AB, Humanitarian Severity, SitRep Reconciliation & Diff, Gemini AI Extraction/Translation/Visual Triage, Benchmarks, Hydro, Spatial/CRS/Raster, Fragility, CAP Alerts, Sendai, DELTA, Uncertainty, Appraisal & Replay
 
 Usage:
@@ -108,6 +118,7 @@ async function main() {
 		printHelp();
 		process.exit(0);
 	}
+	resolveDeploymentProfile();
 
 	const command = args[0];
 	const options = {};

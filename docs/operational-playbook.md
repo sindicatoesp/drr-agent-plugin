@@ -1,5 +1,8 @@
 # Operational Playbook: When & By Whom to Run the DRR Agent Plugin
 
+> [!IMPORTANT]
+> **SCREENING AND PROTOTYPING ONLY — NOT OPERATIONALLY CERTIFIED.** The workflows below are **illustrative operational workflows** showing how an operator would integrate the plugin during L5 shadow piloting or tabletop exercises. Independent domain review (L4), institutional shadow piloting (L5), and local model calibration (L6) remain pending.
+
 This playbook outlines real-world operational scenarios, emergency management timelines, stakeholder personas, and step-by-step agent workflows across the disaster risk reduction lifecycle.
 
 ---
@@ -127,7 +130,7 @@ flowchart LR
 
 ## 3. Quick Operator Prompt Cheatsheet
 
-> For complete, per-skill prompt examples across all **19 DRR skills** and multi-skill prompt chains, see **[docs/skills-guide.md](./skills-guide.md)**.
+> For complete, per-skill prompt examples across all **20 DRR skills** and multi-skill prompt chains, see **[docs/skills-guide.md](./skills-guide.md)**.
 
 ### For EOC Watchstanders (USGS Earthquake & Draft CAP Alert)
 * **Agent Prompt**:

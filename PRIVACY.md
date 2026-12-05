@@ -57,7 +57,7 @@ There is **no telemetry, analytics beacon, phone-home tracking, or user account 
   * Programmatic API: `purgeLedgerState(storageDir, { mode: "expired" | "all", scopeId })` in `lib/state-store.js`.
   * CLI Utility: `npm run data:purge -- --dir <stateDir> --mode all --confirm` (`scripts/dpg-data-portability.js`).
 * **Incidental PII Redaction**: `detectAndRedactPii()` in `lib/security.js` strips incidental personal emails, phone numbers, and tokens from free-text payloads before archival or sharing.
-* **Stateless & Offline Execution**: Operators can run all 40 tools in zero-persistence stateless mode or `DRR_OFFLINE_MODE=true`.
+* **Stateless & Offline Execution**: Operators can run all 47 tools in zero-persistence stateless mode or `DRR_OFFLINE_MODE=true`.
 
 ### Requirement 5: Transparency Around Data Retention & Disposal
 `lib/state-store.js` enforces explicit, auditable retention policies (`APPROVED_RETENTION_POLICIES`):
