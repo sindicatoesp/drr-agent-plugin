@@ -93,7 +93,8 @@ drr-agent-plugin/
 │   ├── lint.js                 # Static AST, JSON, inline JS & stdlib-only verifier
 │   ├── generate-inventory.js   # Programmatic generator for docs/tool-inventory.md & skills-manifest.json
 │   ├── install-git-hook.js     # Pre-commit hook installer
-│   └── next-version.js         # Automated SemVer calculator for dev -> main releases
+│   ├── next-version.js         # Automated SemVer calculator for dev -> main releases
+│   └── run-live-ai-eval.js     # Opt-in live LLM MCP evaluation runner (Tier D)
 ├── docs/
 │   ├── skills-guide.md         # End-user prompt examples & specific use cases for all 20 skills
 │   ├── api-reference.md        # 47 MCP tools & 47 CLI subcommands specification

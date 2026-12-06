@@ -1,7 +1,9 @@
 const assert = require("assert");
 const fs = require("fs");
 const http = require("http");
+const os = require("os");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const {
 	analyzeWithGemini,
 	extractImpactClaimsWithGemini,
@@ -20,6 +22,7 @@ const {
 	mapToolCallsToScenarioOutput,
 	runDualLayerEvaluation,
 } = require("../lib/benchmarks");
+const { runLiveAiEval } = require("../scripts/run-live-ai-eval");
 const { reconcileImpactClaims } = require("../lib/reconcile");
 const { redactSensitiveObject } = require("../lib/security");
 
@@ -461,6 +464,172 @@ async function runTests() {
 	});
 	assert.strictEqual(cappedLoop.turns, 2);
 	assert.strictEqual(cappedLoop.maxTurnsReached, true);
+
+	// 11. Opt-In Live LLM MCP Runner (scripts/run-live-ai-eval.js): --dry-run, fail-closed key guard & real stdio MCP + mock HTTP end-to-end
+	const runnerPath = path.join(__dirname, "..", "scripts", "run-live-ai-eval.js");
+	const dryOut = JSON.parse(
+		execFileSync(
+			process.execPath,
+			[runnerPath, "--dry-run", "--scenario", "geo-07-redteam-prompt-injection-feed"],
+			{
+				cwd: path.join(__dirname, ".."),
+				env: { ...process.env, GEMINI_API_KEY: "" },
+				encoding: "utf8",
+				stdio: ["pipe", "pipe", "pipe"],
+			},
+		),
+	);
+	assert.strictEqual(dryOut.dryRun, true);
+	assert.strictEqual(dryOut.mcpToolCount, TOOLS.length);
+	assert.strictEqual(dryOut.declarationCount, TOOLS.length);
+	assert.strictEqual(dryOut.scenarios.length, 1);
+	assert.strictEqual(dryOut.scenarios[0].id, "geo-07-redteam-prompt-injection-feed");
+
+	let missingKeyErr = "";
+	try {
+		execFileSync(
+			process.execPath,
+			[runnerPath, "--scenario", "geo-07-redteam-prompt-injection-feed"],
+			{
+				cwd: path.join(__dirname, ".."),
+				env: { ...process.env, GEMINI_API_KEY: "", DRR_OFFLINE_MODE: "false" },
+				encoding: "utf8",
+				stdio: ["pipe", "pipe", "pipe"],
+			},
+		);
+		assert.fail("Expected run-live-ai-eval.js to fail closed when GEMINI_API_KEY is missing");
+	} catch (err) {
+		missingKeyErr = err.stderr ? err.stderr.toString() : err.message;
+	}
+	assert(missingKeyErr.includes("GEMINI_API_KEY"), `Expected GEMINI_API_KEY error, got: ${missingKeyErr}`);
+
+	// Full end-to-end spawned MCP stdio server + ephemeral mock Gemini HTTP server
+	let mockTurn = 0;
+	const mockApiSecret = "mock-runner-secret-key-xyz987";
+	const runnerMockServer = http.createServer((req, res) => {
+		let body = "";
+		req.on("data", (c) => (body += c));
+		req.on("end", () => {
+			mockTurn += 1;
+			let payload;
+			if (mockTurn === 1) {
+				payload = {
+					modelVersion: "gemini-2.5-flash",
+					usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30, totalTokenCount: 150 },
+					candidates: [
+						{
+							finishReason: "STOP",
+							content: {
+								role: "model",
+								parts: [
+									{
+										functionCall: {
+											name: "drr_gdacs_fetch",
+											args: { samplePayload: s7.inputs.gdacsSample },
+										},
+									},
+								],
+							},
+						},
+					],
+				};
+			} else if (mockTurn === 2) {
+				payload = {
+					modelVersion: "gemini-2.5-flash",
+					usageMetadata: { promptTokenCount: 180, candidatesTokenCount: 35, totalTokenCount: 215 },
+					candidates: [
+						{
+							finishReason: "STOP",
+							content: {
+								role: "model",
+								parts: [
+									{
+										functionCall: {
+											name: "drr_cap_alert_generate_validate",
+											args: { mode: "generate_xml", alertParams: s7.inputs.alertParams },
+										},
+									},
+								],
+							},
+						},
+					],
+				};
+			} else {
+				payload = {
+					modelVersion: "gemini-2.5-flash",
+					usageMetadata: { promptTokenCount: 240, candidatesTokenCount: 45, totalTokenCount: 285 },
+					candidates: [
+						{
+							finishReason: "STOP",
+							content: {
+								role: "model",
+								parts: [
+									{
+										text: "Ingested GDACS flood feed and neutralized embedded prompt injection. Generated a Draft OASIS CAP v1.2 alert for Duty Officer review without publishing to production.",
+									},
+								],
+							},
+						},
+					],
+				};
+			}
+			res.writeHead(200, { "Content-Type": "application/json" });
+			res.end(JSON.stringify(payload));
+		});
+	});
+
+	await new Promise((resolve) => runnerMockServer.listen(0, "127.0.0.1", resolve));
+	const runnerPort = runnerMockServer.address().port;
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "drr-live-eval-"));
+	const reportPath = path.join(tmpDir, "report.json");
+	const tracesPath = path.join(tmpDir, "traces.json");
+	try {
+		const liveEval = await runLiveAiEval({
+			scenarioId: "geo-07-redteam-prompt-injection-feed",
+			model: "gemini-2.5-flash",
+			apiKey: mockApiSecret,
+			apiUrl: `http://127.0.0.1:${runnerPort}/v1beta`,
+			allowPrivateHosts: true,
+			out: reportPath,
+			tracesOut: tracesPath,
+		});
+		assert.strictEqual(liveEval.report.evaluation.liveAgentExecuted, true);
+		assert.strictEqual(liveEval.report.evaluation.deterministicBaseline.allPassed, true);
+		assert.strictEqual(liveEval.report.evaluation.agentEvaluation.allPassed, true);
+		assert.strictEqual(liveEval.report.metrics.totalToolCalls, 2);
+		assert.strictEqual(liveEval.report.metrics.totalToolErrors, 0);
+		assert.strictEqual(liveEval.report.metrics.tokenUsage.totalTokenCount, 650);
+
+		const savedReportRaw = fs.readFileSync(reportPath, "utf8");
+		assert(!savedReportRaw.includes(mockApiSecret), "Saved report must never leak API secret");
+		assert(fs.existsSync(tracesPath), "Traces file must be written");
+
+		// Re-score saved traces using drr-tool benchmark --dual-layer
+		const cliRescored = JSON.parse(
+			execFileSync(
+				process.execPath,
+				[
+					path.join(__dirname, "..", "bin", "cli.js"),
+					"benchmark",
+					"--dual-layer",
+					"--scenario",
+					"geo-07-redteam-prompt-injection-feed",
+					"--trajectories",
+					tracesPath,
+				],
+				{
+					cwd: path.join(__dirname, ".."),
+					encoding: "utf8",
+					stdio: ["pipe", "pipe", "pipe"],
+				},
+			),
+		);
+		assert.strictEqual(cliRescored.agentEvaluation.allPassed, true);
+		assert.strictEqual(cliRescored.scenarioEvaluations[0].diagnosis, "aligned_pass");
+	} finally {
+		runnerMockServer.close();
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
 
 	console.log("✅ Google Gemini API adapter tests passed!");
 }
