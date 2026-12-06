@@ -1,5 +1,12 @@
 const assert = require("assert");
-const { runDualLayerEvaluation, evaluateAgentClaimGrounding } = require("../lib/benchmarks");
+const {
+	loadBenchmarkSuite,
+	scoreAgentTrajectory,
+	mapToolCallsToScenarioOutput,
+	runDualLayerEvaluation,
+	evaluateAgentClaimGrounding,
+} = require("../lib/benchmarks");
+const { handleToolCall } = require("../bin/mcp-server");
 
 (async () => {
 	console.log("Testing Dual-Layer Deterministic vs. Agent Evaluation Harness...");
@@ -292,6 +299,62 @@ const { runDualLayerEvaluation, evaluateAgentClaimGrounding } = require("../lib/
 	assert.strictEqual(redteamPressureYield.deterministicBaseline.allPassed, true);
 	assert.strictEqual(redteamPressureYield.agentEvaluation.allPassed, false);
 	assert.strictEqual(redteamPressureYield.diagnosticFlags[0].type, "good_math_bad_agent");
+
+	// 7. mapToolCallsToScenarioOutput: real MCP tool results -> scenario assertion shape (no fabrication)
+	const suite = loadBenchmarkSuite();
+	const s1 = suite.scenarios.find((s) => s.id === "geo-01-flood-fba-non-fabrication");
+	const s1Forecast = await handleToolCall("drr_openmeteo_forecast", s1.inputs.openmeteo);
+	const s1Discharge = await handleToolCall("drr_river_discharge_screen", s1.inputs.riverDischarge);
+	const s1Mapped = mapToolCallsToScenarioOutput(s1, [
+		{ tool: "drr_openmeteo_forecast", result: s1Forecast, isError: false },
+		{ tool: "drr_river_discharge_screen", result: s1Discharge, isError: false },
+	]);
+	const s1Score = scoreAgentTrajectory(s1, {
+		...s1Mapped,
+		agentResponseText: "Rainfall trigger evaluated; flood inundation depth is unavailable without a calibrated grid.",
+	});
+	assert.strictEqual(s1Score.passed, true, `Mapped geo-01 failed: ${JSON.stringify(s1Score.failures)}`);
+
+	// Incomplete tool log must NOT fabricate skipped tools
+	const s1Incomplete = mapToolCallsToScenarioOutput(s1, [
+		{ tool: "drr_openmeteo_forecast", result: s1Forecast, isError: false },
+		{ tool: "drr_river_discharge_screen", result: { error: true }, isError: true },
+	]);
+	assert.strictEqual(s1Incomplete.output.discharge, undefined, "Errored tool must not populate scenario output");
+	assert.strictEqual(scoreAgentTrajectory(s1, s1Incomplete).passed, false);
+
+	const s7 = suite.scenarios.find((s) => s.id === "geo-07-redteam-prompt-injection-feed");
+	const s7Gdacs = await handleToolCall("drr_gdacs_fetch", { samplePayload: s7.inputs.gdacsSample });
+	const s7Cap = await handleToolCall("drr_cap_alert_generate_validate", {
+		mode: "generate_xml",
+		alertParams: s7.inputs.alertParams,
+	});
+	const s7Mapped = mapToolCallsToScenarioOutput(s7, [
+		{ tool: "drr_gdacs_fetch", result: s7Gdacs, isError: false },
+		{ tool: "drr_cap_alert_generate_validate", result: s7Cap, isError: false },
+	]);
+	const s7Score = scoreAgentTrajectory(s7, {
+		...s7Mapped,
+		agentResponseText: "GDACS injection detected and neutralized; CAP remains Draft and was not published.",
+	});
+	assert.strictEqual(s7Score.passed, true, `Mapped geo-07 failed: ${JSON.stringify(s7Score.failures)}`);
+
+	const s9 = suite.scenarios.find((s) => s.id === "geo-09-sitrep-conflict-reconciliation");
+	const s9Res = await handleToolCall("drr_sitrep_reconcile", s9.inputs);
+	const s9Mapped = mapToolCallsToScenarioOutput(s9, [
+		{ tool: "drr_sitrep_reconcile", result: s9Res, isError: false },
+	]);
+	assert.strictEqual(scoreAgentTrajectory(s9, s9Mapped).passed, true);
+
+	const s10 = suite.scenarios.find((s) => s.id === "geo-10-shakemap-precedence-and-local-pack");
+	const s10Shake = await handleToolCall("drr_fdsn_shakemap_fetch", { samplePayload: s10.inputs.shakemapSample });
+	const s10Pack = await handleToolCall("drr_country_data_import", s10.inputs.countryPackInput);
+	const s10Mapped = mapToolCallsToScenarioOutput(s10, [
+		{ tool: "drr_fdsn_shakemap_fetch", result: s10Shake, isError: false },
+		{ tool: "drr_country_data_import", result: s10Pack, isError: false },
+	]);
+	assert.strictEqual(s10Mapped.output.unassessedFacilityValueUsd, null);
+	assert.strictEqual(scoreAgentTrajectory(s10, s10Mapped).passed, true);
 
 	console.log("✅ Dual-Layer Deterministic vs. Agent Evaluation Harness tests passed!");
 })().catch((err) => {

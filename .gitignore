@@ -22,3 +22,4 @@ data/
 # Test reports
 test-report.xml
 coverage/
+eval-reports/
