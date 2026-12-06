@@ -510,12 +510,14 @@ Evaluates a **JIAF 2.0 / INFORM-aligned** multi-factor humanitarian rapid impact
 ```
 
 ## 38. `drr_benchmark_run`
-Runs the curated GeoDisaster-inspired multi-step DRR agent benchmark suite (`tests/benchmarks/geodisaster-scenarios.json`) to score tool selection, numerical accuracy, non-goal compliance, provenance coverage, and schema validity across deterministic reference trajectories or external LLM agent traces.
+Runs the curated GeoDisaster-inspired multi-step DRR agent benchmark suite (`tests/benchmarks/geodisaster-scenarios.json`) to score tool selection, numerical accuracy, non-goal compliance, provenance coverage, and schema validity across deterministic reference trajectories or external LLM agent traces. Supports `dualLayer: true` (CLI: `drr-tool benchmark --dual-layer [--require-live-agent] [--trajectories <file.json>]`) to run `runDualLayerEvaluation()` separating deterministic analytics from agent orchestration and claim grounding.
 
 ```json
 {
   "category": "humanitarian_severity_and_cod",
   "scenarioId": "geo-04-hdx-cod-severity",
+  "dualLayer": true,
+  "requireLiveAgent": false,
   "trajectories": {}
 }
 ```

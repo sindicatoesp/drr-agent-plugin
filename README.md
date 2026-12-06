@@ -27,6 +27,8 @@ This plugin equips AI coding assistants and autonomous agents with sourced domai
 * **Programmatic Inventory**: See **[docs/tool-inventory.md](docs/tool-inventory.md)** (generated directly from executable registration sources via `npm run generate:inventory`).
 * **MCP & CLI Specification**: See **[docs/api-reference.md](docs/api-reference.md)** (47 MCP tools and 47 CLI commands).
 * **Scientific Methodology & Boundaries**: See **[docs/methodology.md](docs/methodology.md)**.
+* **AI Testing & Red-Team Evaluation Plan**: See **[docs/ai-testing-plan.md](docs/ai-testing-plan.md)** (4-tier dual-layer evaluation architecture, GeoDisaster & red-team scenarios, standardized trace schema, and live LLM runner readiness criteria).
+* **Validation & Benchmark Results**: See **[docs/validation-results.md](docs/validation-results.md)**.
 * **Operational Playbook**: See **[docs/operational-playbook.md](docs/operational-playbook.md)**.
 * **Country Baseline Data Pack Guide**: See **[docs/country-baseline-data-pack-guide.md](docs/country-baseline-data-pack-guide.md)** (how national/municipal agencies onboard local CSV/GeoJSON boundaries, population, infrastructure & calibrated fragility curves).
 * **Offline Copernicus CDS / ERA5 → STAC Workflow**: See **[docs/offline-cds-stac-workflow.md](docs/offline-cds-stac-workflow.md)** (how to preprocess NetCDF/GRIB climate reanalyses into zero-dep `rasterGrid` JSON snapshots).
@@ -97,6 +99,8 @@ drr-agent-plugin/
 │   ├── api-reference.md        # 47 MCP tools & 47 CLI subcommands specification
 │   ├── tool-inventory.md       # Programmatically generated capability & test inventory
 │   ├── methodology.md          # Scientific equations, bounds & C-01..C-08 governance
+│   ├── ai-testing-plan.md      # 4-tier AI agent & red-team evaluation plan and trace schema
+│   ├── validation-results.md   # Auto-generated L0-L3 validation & GeoDisaster baseline report
 │   ├── operational-playbook.md # Personas, timelines & operational workflows
 │   ├── offline-cds-stac-workflow.md # Offline Copernicus CDS / ERA5 -> STAC & rasterGrid JSON handoff guide
 │   ├── configuration.md        # Environment variables, proxies, country scoping & shadow monitor

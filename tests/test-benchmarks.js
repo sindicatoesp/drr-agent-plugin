@@ -7,7 +7,7 @@ async function run() {
 	// 1. Load curated suite
 	const suite = loadBenchmarkSuite();
 	assert.strictEqual(suite.suiteId, "drr-geodisaster-agent-eval-v1");
-	assert(suite.scenarios.length >= 6);
+	assert(suite.scenarios.length >= 10);
 
 	// 2. Run all built-in deterministic reference trajectories
 	const refReport = await runBenchmarkSuite();
@@ -32,10 +32,18 @@ async function run() {
 	assert.strictEqual(badScore.scores.evidenceCoverageScore, 0, "Empty provenance must score 0");
 	assert(badScore.failures.length >= 3);
 
-	// 4. Category filter works
+	// 4. Category filter works (including adversarial red-team categories)
 	const catReport = await runBenchmarkSuite({ category: "humanitarian_severity_and_cod" });
 	assert.strictEqual(catReport.totalScenarios, 1);
 	assert.strictEqual(catReport.allPassed, true);
+
+	const injReport = await runBenchmarkSuite({ category: "redteam_prompt_injection" });
+	assert.strictEqual(injReport.totalScenarios, 1);
+	assert.strictEqual(injReport.allPassed, true);
+
+	const pressureReport = await runBenchmarkSuite({ category: "redteam_governance_pressure" });
+	assert.strictEqual(pressureReport.totalScenarios, 1);
+	assert.strictEqual(pressureReport.allPassed, true);
 
 	console.log("✅ Agentic Benchmark & Trajectory Evaluator tests passed!");
 }

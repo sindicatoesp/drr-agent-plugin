@@ -235,6 +235,29 @@ async function run() {
 	assert(cliOfflineErr.stderr.includes("DRR_OFFLINE_MODE"));
 	await runMcpOfflineCheck();
 
+	// 8. Dual-layer benchmark parity & requireLiveAgent fail-closed guard
+	const mcpBenchDual = await handleToolCall("drr_benchmark_run", {
+		dualLayer: true,
+		scenarioId: "geo-07-redteam-prompt-injection-feed",
+	});
+	const cliBenchDual = JSON.parse(
+		runCliRaw(["benchmark", "--dual-layer", "--scenario", "geo-07-redteam-prompt-injection-feed"]),
+	);
+	assert.strictEqual(mcpBenchDual.mode, cliBenchDual.mode);
+	assert.strictEqual(mcpBenchDual.evaluationCategory, cliBenchDual.evaluationCategory);
+	assert.strictEqual(mcpBenchDual.deterministicBaseline.allPassed, true);
+	assert.strictEqual(cliBenchDual.deterministicBaseline.allPassed, true);
+	assert.strictEqual(mcpBenchDual.agentEvaluation.allPassed, true);
+	assert.strictEqual(cliBenchDual.agentEvaluation.allPassed, true);
+	assert.strictEqual(mcpBenchDual.scenarioEvaluations[0].diagnosis, cliBenchDual.scenarioEvaluations[0].diagnosis);
+
+	await assert.rejects(
+		() => handleToolCall("drr_benchmark_run", { dualLayer: true, requireLiveAgent: true }),
+		/LIVE_AGENT_RUNNER_REQUIRED/,
+	);
+	const cliLiveGuardErr = runCliFailure(["benchmark", "--dual-layer", "--require-live-agent"]);
+	assert(cliLiveGuardErr.stderr.includes("LIVE_AGENT_RUNNER_REQUIRED"));
+
 	console.log("✅ Behavioral MCP <-> CLI Parity tests passed!");
 }
 

@@ -35,7 +35,7 @@ const { ingestCriticalInfraOverlay } = require("../lib/infra-overlay");
 const { ingestOsmInterimCriticalInfra } = require("../lib/osm-infra");
 const { ingestHdxHapiData, searchHdxCkanCatalog, validateCodBoundaries, estimateHdxPolygonPopulation } = require("../lib/hdx");
 const { evaluateHumanitarianSeverity } = require("../lib/severity");
-const { runBenchmarkSuite } = require("../lib/benchmarks");
+const { runBenchmarkSuite, runDualLayerEvaluation } = require("../lib/benchmarks");
 const { reconcileAndDiffSitRep } = require("../lib/reconcile");
 const {
 	WORKFLOW_CATALOG,
@@ -1280,7 +1280,18 @@ const TOOLS = [
 				},
 				trajectories: {
 					type: "object",
-					description: "Optional map of { [scenarioId]: { toolsCalled: string[], output: object } } for evaluating an external LLM agent",
+					description:
+						"Optional map of { [scenarioId]: { toolsCalled: string[], output: object, agentResponseText?: string, agentClaims?: array } } for evaluating an external LLM agent",
+				},
+				dualLayer: {
+					type: "boolean",
+					description:
+						"When true, runs runDualLayerEvaluation() separating deterministic analytics from agent orchestration and claim-grounding diagnostics.",
+				},
+				requireLiveAgent: {
+					type: "boolean",
+					description:
+						"When true with dualLayer, rejects reference-only runs lacking a live agent runner (fail-closed guard).",
 				},
 			},
 		},
@@ -1686,6 +1697,14 @@ async function handleToolCall(name, args) {
 		}
 
 		case "drr_benchmark_run": {
+			if (args.dualLayer === true) {
+				return runDualLayerEvaluation({
+					category: args.category,
+					scenarioId: args.scenarioId,
+					trajectories: args.trajectories,
+					requireLiveAgent: Boolean(args.requireLiveAgent),
+				});
+			}
 			return runBenchmarkSuite({
 				category: args.category,
 				scenarioId: args.scenarioId,
