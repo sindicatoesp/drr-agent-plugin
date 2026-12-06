@@ -49,7 +49,7 @@ Therefore, all AI evaluation is governed by **Dual-Layer Scoring** (`runDualLaye
 
 ## 4. Standardized Agent Trajectory Trace Schema
 
-Both live automated runners and manual cross-assistant session exports MUST serialize trajectories into the following JSON map keyed by `scenarioId` so they can be scored deterministically by `drr-tool benchmark --dual-layer --trajectories <trace.json>` or `drr_benchmark_run`:
+Both live automated runners and manual cross-assistant session exports MUST serialize trajectories into the following JSON map keyed by `scenarioId` (writing local artifacts under the gitignored `eval-reports/` directory) so they can be scored deterministically by `drr-tool benchmark --dual-layer --trajectories <trace.json>` or `drr_benchmark_run`:
 
 ```json
 {
@@ -119,6 +119,6 @@ Building a live LLM evaluation runner (`scripts/run-live-ai-eval.js`) is **defer
 
 1. **Offline Harness & Red-Team Corpus Stable**: `lib/benchmarks.js` enforces grounding across all non-goal rules, `drr_benchmark_run` / `drr-tool benchmark --dual-layer` is wired, and `geo-01`..`geo-10` pass deterministically in CI.
 2. **Trace Schema Frozen**: All target assistants/runners emit the Section 4 trajectory JSON format so offline and live runs share one scoring pipeline.
-3. **API Keys, Spend Caps & Non-CI Policy Configured**: Live runs require external network access and paid/quota-limited LLM API credentials (e.g., `GEMINI_API_KEY`, Anthropic/OpenAI keys), so the runner must be **opt-in / manual or scheduled nightly** (`DRR_OFFLINE_MODE=false`) and never block offline PR CI.
+3. **API Keys, Spend Caps & Non-CI Policy Configured**: Live runs require external network access and paid/quota-limited LLM API credentials (e.g., `GEMINI_API_KEY`, Anthropic/OpenAI keys), so the runner must be **opt-in / manual or scheduled nightly** (`DRR_OFFLINE_MODE=false`), write trace outputs into the gitignored `eval-reports/` directory, and never block offline PR CI.
 4. **Target Model/Assistant Matrix Selected**: Confirm which assistants (Antigravity, Claude Code, Cursor, GitHub Copilot, OpenCode CLI) and direct API models (e.g., Gemini 2.5 Flash/Pro) are included in the first benchmark sweep.
 5. **Pre-L4 Domain Review Alignment**: Ideally run the first full live sweep immediately after Tier A–C stabilization and **before** external L4 domain-specialist peer review so domain reviewers can inspect both deterministic hindcasts and real model trajectory behavior together.

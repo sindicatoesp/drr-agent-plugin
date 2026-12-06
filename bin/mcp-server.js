@@ -1114,6 +1114,7 @@ const TOOLS = [
 				},
 				deltaDivisions: {
 					type: "array",
+					items: { type: "object" },
 					description: "Optional list of UNDRR DELTA division objects or P-code strings to reconcile against COD-AB",
 				},
 			},

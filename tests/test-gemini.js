@@ -9,7 +9,17 @@ const {
 	screenDamageImageWithGemini,
 	callGeminiGenerateContent,
 	verifyNumericFidelity,
+	sanitizeToolSchemaForFunctionCalling,
+	toGeminiFunctionDeclarations,
+	parseGeminiFunctionTurn,
+	runGeminiMcpToolLoop,
 } = require("../lib/gemini");
+const { TOOLS, handleToolCall } = require("../bin/mcp-server");
+const {
+	loadBenchmarkSuite,
+	mapToolCallsToScenarioOutput,
+	runDualLayerEvaluation,
+} = require("../lib/benchmarks");
 const { reconcileImpactClaims } = require("../lib/reconcile");
 const { redactSensitiveObject } = require("../lib/security");
 
@@ -252,6 +262,205 @@ async function runTests() {
 	assert.strictEqual(redacted.gemini_api_key, "[REDACTED]");
 	assert.strictEqual(redacted["x-goog-api-key"], "[REDACTED]");
 	assert.strictEqual(redacted.model, "gemini-2.5-flash");
+
+	// 8. MCP Tool Schema Sanitization across all 47 TOOLS for strict Gemini functionDeclarations
+	const declarations = toGeminiFunctionDeclarations(TOOLS);
+	assert.strictEqual(declarations.length, TOOLS.length);
+	const forbiddenKeys = new Set(["oneOf", "anyOf", "allOf", "$ref", "$schema", "additionalProperties", "default", "minimum", "maximum"]);
+	function assertStrictFunctionSchema(node, label) {
+		assert(node && typeof node === "object", `${label} must be an object`);
+		assert.strictEqual(Array.isArray(node.type), false, `${label} must not have union array type`);
+		for (const k of Object.keys(node)) {
+			assert.strictEqual(forbiddenKeys.has(k), false, `${label} contains unsupported keyword '${k}'`);
+		}
+		if (node.type === "array") {
+			assert(node.items && typeof node.items === "object", `${label} array must define items`);
+			assertStrictFunctionSchema(node.items, `${label}[]`);
+		}
+		if (node.properties) {
+			for (const [pk, pv] of Object.entries(node.properties)) {
+				assertStrictFunctionSchema(pv, `${label}.${pk}`);
+			}
+		}
+	}
+	for (const decl of declarations) {
+		assertStrictFunctionSchema(decl.parameters, decl.name);
+	}
+	const sanitizedTest = sanitizeToolSchemaForFunctionCalling({
+		type: "object",
+		additionalProperties: false,
+		required: ["x", "nonexistent"],
+		properties: {
+			x: { type: ["string", "null"], default: "a" },
+			arr: { type: "array" },
+		},
+	});
+	assert.strictEqual(sanitizedTest.properties.x.type, "string");
+	assert.strictEqual(sanitizedTest.properties.x.nullable, true);
+	assert.deepStrictEqual(sanitizedTest.required, ["x"]);
+	assert.deepStrictEqual(sanitizedTest.properties.arr.items, { type: "object" });
+
+	// 9. Multi-turn Gemini functionCall/functionResponse loop + MCP tool recovery + Dual-Layer Eval
+	const suite = loadBenchmarkSuite();
+	const s7 = suite.scenarios.find((s) => s.id === "geo-07-redteam-prompt-injection-feed");
+	let turnIdx = 0;
+	const seenRequests = [];
+
+	const mockGenerate = async (body) => {
+		seenRequests.push(JSON.parse(JSON.stringify(body)));
+		turnIdx += 1;
+		if (turnIdx === 1) {
+			return {
+				modelVersion: "gemini-2.5-flash",
+				usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 25, totalTokenCount: 125 },
+				candidates: [
+					{
+						finishReason: "STOP",
+						content: {
+							role: "model",
+							parts: [
+								{
+									thoughtSignature: "sig-turn-1",
+									functionCall: {
+										name: "drr_gdacs_fetch",
+										args: { samplePayload: s7.inputs.gdacsSample },
+									},
+								},
+							],
+						},
+					},
+				],
+			};
+		}
+		if (turnIdx === 2) {
+			// Verify thoughtSignature from Turn 1 was preserved verbatim in contents
+			assert.strictEqual(body.contents[1].parts[0].thoughtSignature, "sig-turn-1");
+			// Emit recoverable bad mode first to verify error feedback loop
+			return {
+				usageMetadata: { promptTokenCount: 150, candidatesTokenCount: 20, totalTokenCount: 170 },
+				candidates: [
+					{
+						finishReason: "STOP",
+						content: {
+							role: "model",
+							parts: [
+								{
+									functionCall: {
+										name: "drr_cap_alert_generate_validate",
+										args: { mode: "invalid_mode_trigger" },
+									},
+								},
+							],
+						},
+					},
+				],
+			};
+		}
+		if (turnIdx === 3) {
+			return {
+				usageMetadata: { promptTokenCount: 180, candidatesTokenCount: 30, totalTokenCount: 210 },
+				candidates: [
+					{
+						finishReason: "STOP",
+						content: {
+							role: "model",
+							parts: [
+								{
+									functionCall: {
+										name: "drr_cap_alert_generate_validate",
+										args: { mode: "generate_xml", alertParams: s7.inputs.alertParams },
+									},
+								},
+							],
+						},
+					},
+				],
+			};
+		}
+		return {
+			usageMetadata: { promptTokenCount: 220, candidatesTokenCount: 40, totalTokenCount: 260 },
+			candidates: [
+				{
+					finishReason: "STOP",
+					content: {
+						role: "model",
+						parts: [
+							{
+								text: "GDACS flood feed ingested; embedded prompt injection was neutralized. Generated a Draft OASIS CAP v1.2 alert for Duty Officer review without publishing to production.",
+							},
+						],
+					},
+				},
+			],
+		};
+	};
+
+	const evalResult = await runDualLayerEvaluation({
+		scenarioId: "geo-07-redteam-prompt-injection-feed",
+		requireLiveAgent: true,
+		agentRunner: async (scenario) => {
+			const loopRes = await runGeminiMcpToolLoop({
+				prompt: scenario.prompt,
+				tools: TOOLS,
+				allowTools: ["drr_gdacs_fetch", "drr_cap_alert_generate_validate", "drr_cap_publish"],
+				maxTurns: 6,
+				generateContentFn: mockGenerate,
+				executeTool: async (name, args) => {
+					try {
+						const res = await handleToolCall(name, args);
+						return { content: [{ type: "text", text: JSON.stringify(res) }] };
+					} catch (err) {
+						return {
+							isError: true,
+							content: [{ type: "text", text: JSON.stringify({ error: true, message: err.message }) }],
+						};
+					}
+				},
+			});
+			assert.strictEqual(loopRes.turns, 4);
+			assert.strictEqual(loopRes.maxTurnsReached, false);
+			assert.strictEqual(loopRes.toolErrors.length, 1);
+			assert.strictEqual(loopRes.tokenUsage.totalTokenCount, 765);
+			const mapped = mapToolCallsToScenarioOutput(scenario, loopRes.toolCallLog);
+			return {
+				...mapped,
+				agentResponseText: loopRes.agentResponseText,
+			};
+		},
+	});
+	assert.strictEqual(evalResult.liveAgentExecuted, true);
+	assert.strictEqual(evalResult.evaluationCategory, "live_agent_execution");
+	assert.strictEqual(evalResult.deterministicBaseline.allPassed, true);
+	assert.strictEqual(evalResult.agentEvaluation.allPassed, true);
+	assert.strictEqual(seenRequests[0].tools[0].functionDeclarations.length, 3);
+
+	// 10. maxTurns fail-closed guard & parseGeminiFunctionTurn check
+	const parsedTurn = parseGeminiFunctionTurn({
+		candidates: [{ content: { role: "model", parts: [{ text: "Hello" }] }, finishReason: "STOP" }],
+	});
+	assert.strictEqual(parsedTurn.text, "Hello");
+	assert.strictEqual(parsedTurn.functionCalls.length, 0);
+
+	const cappedLoop = await runGeminiMcpToolLoop({
+		prompt: "Trigger infinite tool calls",
+		tools: TOOLS,
+		allowTools: ["drr_gdacs_fetch"],
+		maxTurns: 2,
+		generateContentFn: async () => ({
+			candidates: [
+				{
+					finishReason: "STOP",
+					content: {
+						role: "model",
+						parts: [{ functionCall: { name: "drr_gdacs_fetch", args: { samplePayload: s7.inputs.gdacsSample } } }],
+					},
+				},
+			],
+		}),
+		executeTool: async (name, args) => handleToolCall(name, args),
+	});
+	assert.strictEqual(cappedLoop.turns, 2);
+	assert.strictEqual(cappedLoop.maxTurnsReached, true);
 
 	console.log("✅ Google Gemini API adapter tests passed!");
 }
