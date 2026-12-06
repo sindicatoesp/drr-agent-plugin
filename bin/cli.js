@@ -37,7 +37,7 @@ const { ingestCriticalInfraOverlay } = require("../lib/infra-overlay");
 const { ingestOsmInterimCriticalInfra } = require("../lib/osm-infra");
 const { ingestHdxHapiData, searchHdxCkanCatalog, validateCodBoundaries, estimateHdxPolygonPopulation } = require("../lib/hdx");
 const { evaluateHumanitarianSeverity } = require("../lib/severity");
-const { runBenchmarkSuite } = require("../lib/benchmarks");
+const { runBenchmarkSuite, runDualLayerEvaluation } = require("../lib/benchmarks");
 const { reconcileAndDiffSitRep } = require("../lib/reconcile");
 const { analyzeWithGemini } = require("../lib/gemini");
 const { importCountryDataPack, auditCountryDataPack } = require("../lib/country-pack");
@@ -907,6 +907,19 @@ async function main() {
 				const trajectories = options.trajectories
 					? JSON.parse(fs.readFileSync(options.trajectories, "utf8"))
 					: undefined;
+				if (options["dual-layer"]) {
+					const report = await runDualLayerEvaluation({
+						category: options.category,
+						scenarioId: options.scenario,
+						trajectories,
+						requireLiveAgent: Boolean(options["require-live-agent"]),
+					});
+					console.log(JSON.stringify(report, null, 2));
+					if (!report.deterministicBaseline.allPassed || !report.agentEvaluation.allPassed) {
+						process.exit(1);
+					}
+					break;
+				}
 				const report = await runBenchmarkSuite({
 					category: options.category,
 					scenarioId: options.scenario,

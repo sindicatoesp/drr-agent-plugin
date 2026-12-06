@@ -41,7 +41,7 @@ async function generateValidationReportMarkdown() {
 	lines.push("");
 	lines.push("* **Software & Formula Verification (L0–L2 — Verified in CI)**: Proves the deterministic code reproduces published analytical equations, unit conversions, schema rules, and fail-closed safety gates without bugs. It does **not** by itself prove real-world impact accuracy.");
 	lines.push("* **Frozen Historical Hindcast Validation (L3 — In CI, Expanding)**: Compares deterministic outputs against published post-disaster reconnaissance bands and real reanalysis grids (USGS ShakeMap/PAGER, EM-DAT, PDNAs, PAGASA/NDRRMC, DDPM, Copernicus C3S ERA5). It measures first-order screening fidelity and regression stability, and does **not** substitute for country-specific engineering calibration (L4–L6).");
-	lines.push("* **Independent Domain Review (L4) & Live Cross-Model AI Evaluation**: External peer review by domain specialists and live multi-model LLM trajectory/red-team evaluation across assistants remain planned milestones.");
+	lines.push("* **Independent Domain Review (L4) & Live Cross-Model AI Evaluation**: External peer review by domain specialists and live multi-model LLM trajectory/red-team evaluation across assistants remain planned milestones (see [`docs/ai-testing-plan.md`](./ai-testing-plan.md)).");
 	lines.push("");
 	lines.push("## Executive Summary");
 	lines.push("");
@@ -143,7 +143,7 @@ async function generateValidationReportMarkdown() {
 	lines.push("");
 	lines.push("## 6. GeoDisaster Agentic Benchmark Suite (`tests/benchmarks/geodisaster-scenarios.json`)");
 	lines.push("");
-	lines.push(`Scored via \`runDualLayerEvaluation()\` separating deterministic tool analytics from agent orchestration & narrative claim-grounding (\`evaluationCategory: ${bench.evaluationCategory}\`, \`liveAgentExecuted: ${bench.liveAgentExecuted}\`, \`validationMaturity: ${bench.validationMaturity}\`). The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked separately as the next evaluation milestone.`);
+	lines.push(`Scored via \`runDualLayerEvaluation()\` separating deterministic tool analytics from agent orchestration & narrative claim-grounding (\`evaluationCategory: ${bench.evaluationCategory}\`, \`liveAgentExecuted: ${bench.liveAgentExecuted}\`, \`validationMaturity: ${bench.validationMaturity}\`). The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked in [\`docs/ai-testing-plan.md\`](./ai-testing-plan.md) as the next evaluation milestone.`);
 	lines.push("");
 	lines.push("| Scenario ID | Category | Deterministic Analytics Score | Reference Orchestration Score | Diagnosis |");
 	lines.push("| :--- | :--- | :---: | :---: | :--- |");
