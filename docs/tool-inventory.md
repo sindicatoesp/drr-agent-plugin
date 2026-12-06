@@ -4,12 +4,12 @@
 
 ## Baseline & Manifest Reconciliation
 
-- **Package**: `@sindicatoesp/drr-agent-plugin` v1.13.0
-- **Plugin Manifest**: `drr-analytics` v1.13.0
-- **MCP Server**: `drr-analytics-mcp` v1.13.0 (protocol `2024-11-05`)
-- **Git Branch**: `dev`
-- **Reference Baseline Commit (`origin/dev`)**: `5ab49ebc8e326daacf4cb36ef4533fe5add05d03`
-- **Current HEAD Commit**: `5ab49ebc8e326daacf4cb36ef4533fe5add05d03`
+- **Package**: `@sindicatoesp/drr-agent-plugin` v1.14.0
+- **Plugin Manifest**: `drr-analytics` v1.14.0
+- **MCP Server**: `drr-analytics-mcp` v1.14.0 (protocol `2024-11-05`)
+- **Git Branch**: `main`
+- **Reference Baseline Commit (`origin/dev`)**: `d829c691e1c4603715b96278cbc3e7d85b5f356b`
+- **Current HEAD Commit**: `6873aab39594cc74cfbb46c2c6df3c3a7e10b97f`
 - **Registered MCP Tools**: 47
 - **Registered CLI Subcommands**: 47
 - **Library Modules (`lib/*.js`)**: 37
