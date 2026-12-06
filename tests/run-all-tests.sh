@@ -43,8 +43,10 @@ node "$DIR/test-agent-eval-harness.js"
 node "$DIR/test-harness-eval.js"
 node "$DIR/test-end-user-workflows.js"
 node "$DIR/test-gemini.js"
+node "$DIR/test-country-pack.js"
+node "$DIR/test-mcp-cli-parity.js"
 
 echo "=================================================="
-echo " 🎉 ALL 37 TEST SUITES PASSED SUCCESSFULLY!"
+echo " 🎉 ALL 39 TEST SUITES PASSED SUCCESSFULLY!"
 echo "=================================================="
 

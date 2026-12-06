@@ -10,7 +10,12 @@
 
 const fs = require("fs");
 const path = require("path");
-const { exportLedgerState, purgeLedgerState, createEmptyLedgerState } = require("../lib/state-store");
+const {
+	exportLedgerState,
+	purgeLedgerState,
+	createEmptyLedgerState,
+	resolvePointerLedgerPath,
+} = require("../lib/state-store");
 
 function parseArgs(argv) {
 	const args = { _: [] };
@@ -39,7 +44,7 @@ function loadActiveLedger(storageDir, scopeId) {
 		return createEmptyLedgerState(safeScope);
 	}
 	const pointer = JSON.parse(fs.readFileSync(pointerPath, "utf8"));
-	const ledgerFile = pointer.ledgerFile ? path.join(storageDir, path.basename(pointer.ledgerFile)) : null;
+	const ledgerFile = resolvePointerLedgerPath(storageDir, pointer);
 	if (!ledgerFile || !fs.existsSync(ledgerFile)) {
 		return createEmptyLedgerState(safeScope);
 	}

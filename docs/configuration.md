@@ -314,6 +314,16 @@ In `alerts-config.json`, you can control alert report verbosity and automatic op
 
 ---
 
+## 5c. Country Baseline Data Packs (`DRR_COUNTRY_PACK` / `countryPackDir`)
+
+Governments and municipalities can plug in authoritative local datasets (`boundaries.geojson`, `population.csv`/`.json`, `infrastructure.csv`/`.geojson`, and `fragility-overrides.json`) via `DRR_COUNTRY_PACK` in `.env` or `"countryPackDir"` in `alerts-config.json`:
+
+1. **Authority-First Precedence Cascade**: Active Country Pack layers (`dataSourceTier: "national_local_pack"`) automatically take precedence over `defaultExposureFile`, `codBoundaryFile`, OSM Overpass interim layers, and live HDX HAPI fallbacks (`global_open_fallback`), recording per-layer SHA-256 hashes and custodian metadata in `baselineDataProvenance`.
+2. **CSV-First Import (`drr_country_data_import`)**: Converts spreadsheet exports (infrastructure & census tables) into validated GeoJSON/JSON while preserving blank/`N/A` numerics as `null`.
+3. **Pre-Disaster Readiness Audit (`drr_country_data_audit`)**: Grades boundaries, population freshness, 9-sector Sendai Target D coverage, and `calibrated_local` fragility status before an emergency. See [`docs/country-baseline-data-pack-guide.md`](./country-baseline-data-pack-guide.md) and `examples/country-data-pack/PHL/`.
+
+---
+
 ## 6. Scheduled Single-Run Shadow Monitoring & Durable Persistence Contract
 
 When operating via scheduled workflows (e.g. `.github/workflows/scheduled-monitor.yml`) or `drr-tool monitor --once`, the monitor executes a bounded single-run pipeline (`runOnce`) in **read-only shadow mode** (`readOnly: true` by default).

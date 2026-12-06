@@ -27,7 +27,12 @@ Repeatable workflows for AI coding agents and contributors maintaining `@sindica
 - Never allow unit tests to depend on live external HTTP endpoints without an offline fixture fallback.
 - Ensure all URLs and error messages pass through `redactUrlSecrets` (`lib/config.js`) so query-string or URL-encoded secrets cannot leak into summaries or logs.
 
-## 3. Release Preparation (`dev` → `main`)
+## 3. AI Evaluation & Red-Team Verification
+
+- See [`docs/ai-testing-plan.md`](./ai-testing-plan.md) for the 4-tier AI testing architecture, standardized trace schema, and live LLM runner criteria.
+- Run deterministic dual-layer scoring locally via `node bin/cli.js benchmark --dual-layer` or score recorded assistant traces via `node bin/cli.js benchmark --dual-layer --trajectories <trace.json>`.
+
+## 4. Release Preparation (`dev` → `main`)
 
 1. Ensure all feature PRs target `dev` and pass `npm run check` + `npm run dpg:audit`.
 2. Preview next SemVer with `node scripts/next-version.js`.

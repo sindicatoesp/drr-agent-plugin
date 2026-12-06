@@ -151,4 +151,119 @@ try {
 	fs.rmSync(tmpDir, { recursive: true, force: true });
 }
 
-console.log("✅ Digital Public Goods (DPG) Standard compliance, PII redaction & data portability tests passed!");
+// 5. End-to-end FileCasStateStore portability & purge test (objects/ layout + multi-scope safety)
+async function runRealCasPortabilityTest() {
+	const casDir = fs.mkdtempSync(path.join(os.tmpdir(), "drr-cas-dpg-test-"));
+	try {
+		const storeReal = new FileCasStateStore({
+			storageDir: casDir,
+			scopeId: "real-cas-scope",
+			retentionPolicy: "minimal-7d",
+		});
+		const storeOther = new FileCasStateStore({
+			storageDir: casDir,
+			scopeId: "other-scope",
+			retentionPolicy: "minimal-7d",
+		});
+
+		const nowMs = Date.parse("2026-12-01T00:00:00Z");
+		const pastCommitMs = Date.parse("2020-01-01T00:00:00Z");
+
+		// Commit an expired snapshot (2020-01-01, expires 2020-01-08) and a fresh snapshot (2020-01-02, expires 2020-01-09)
+		const lease1 = await storeReal.acquireLease({ ownerId: "w1", nowFn: () => pastCommitMs });
+		assert.strictEqual(lease1.acquired, true);
+		await storeReal.commitRunTransaction({
+			ownerId: "w1",
+			fencingToken: lease1.lease.fencingToken,
+			nowFn: () => pastCommitMs,
+			runRecord: {
+				runId: "run_old",
+				status: "success",
+				scopeId: "real-cas-scope",
+				commitSha: "abc1234",
+				configHash: "sha256:test",
+				startedAt: "2020-01-01T00:00:00+00:00",
+			},
+			normalizedEvents: [
+				{ source: "usgs", externalId: "us_cas_1", hazardType: "earthquake", magnitude: 6.1, lat: 14.5, lon: 121.0 },
+			],
+			rawSnapshots: [{ sourceId: "usgs", payload: { old: true } }],
+		});
+		await storeReal.releaseLease({ ownerId: "w1", fencingToken: lease1.lease.fencingToken, nowFn: () => pastCommitMs + 1000 });
+		const day2Ms = Date.parse("2020-01-02T00:00:00Z");
+		const lease2 = await storeReal.acquireLease({ ownerId: "w1", nowFn: () => day2Ms });
+		assert.strictEqual(lease2.acquired, true);
+		await storeReal.commitRunTransaction({
+			ownerId: "w1",
+			fencingToken: lease2.lease.fencingToken,
+			nowFn: () => day2Ms,
+			runRecord: {
+				runId: "run_fresh",
+				status: "success",
+				scopeId: "real-cas-scope",
+				commitSha: "abc1234",
+				configHash: "sha256:test",
+				startedAt: "2020-01-02T00:00:00+00:00",
+			},
+			rawSnapshots: [{ sourceId: "gdacs", payload: { fresh: true } }],
+		});
+		await storeReal.releaseLease({ ownerId: "w1", fencingToken: lease2.lease.fencingToken, nowFn: () => day2Ms + 1000 });
+
+		// Commit other-scope to ensure purge mode: "all" is strictly scoped
+		const leaseOther = await storeOther.acquireLease({ ownerId: "w_other", nowFn: () => nowMs });
+		await storeOther.commitRunTransaction({
+			ownerId: "w_other",
+			fencingToken: leaseOther.lease.fencingToken,
+			nowFn: () => nowMs,
+			runRecord: {
+				runId: "run_other",
+				status: "success",
+				scopeId: "other-scope",
+				commitSha: "abc1234",
+				configHash: "sha256:test",
+				startedAt: "2026-12-01T00:00:00+00:00",
+			},
+			normalizedEvents: [{ source: "usgs", externalId: "us_other_1", hazardType: "earthquake", magnitude: 5.5 }],
+		});
+		await storeOther.releaseLease({ ownerId: "w_other", fencingToken: leaseOther.lease.fencingToken, nowFn: () => nowMs });
+
+		// CLI export on real FileCasStateStore directory
+		const cliPath = path.join(__dirname, "..", "scripts", "dpg-data-portability.js");
+		const exportedJson = execFileSync(
+			process.execPath,
+			[cliPath, "export", "--dir", casDir, "--scope", "real-cas-scope", "--format", "json"],
+			{ encoding: "utf8" },
+		);
+		const exportedParsed = JSON.parse(exportedJson);
+		assert.strictEqual(exportedParsed.dpgExportManifest.counts.events, 1, "CLI export must read FileCasStateStore objectFile");
+		assert(exportedParsed.data.events["usgs::us_cas_1"], "Exported JSON must include committed event");
+
+		// Expired snapshot pruning on real FileCasStateStore (recomputes pointer sha256)
+		const pruneRes = purgeLedgerState(casDir, {
+			mode: "expired",
+			scopeId: "real-cas-scope",
+			nowMs: Date.parse("2020-01-08T12:00:00Z"),
+		});
+		assert.strictEqual(pruneRes.prunedSnapshots, 1, "Expected 1 expired snapshot pruned from FileCasStateStore");
+		const reloaded = await storeReal.loadState();
+		assert.strictEqual(Object.keys(reloaded.state.rawSnapshots).length, 1, "Fresh snapshot must survive and SHA-256 must verify");
+
+		// Full erasure of real-cas-scope must remove its objects/ files without touching other-scope
+		const purgeAll = purgeLedgerState(casDir, { mode: "all", scopeId: "real-cas-scope", confirm: true });
+		assert.strictEqual(purgeAll.purged, true);
+		assert(purgeAll.removedFiles.some((f) => f.startsWith("objects/")), "Full purge must remove scope object files");
+		const otherLoaded = await storeOther.loadState();
+		assert(otherLoaded.state.events["usgs::us_other_1"], "Other scope state must remain completely intact");
+	} finally {
+		fs.rmSync(casDir, { recursive: true, force: true });
+	}
+}
+
+runRealCasPortabilityTest()
+	.then(() => {
+		console.log("✅ Digital Public Goods (DPG) Standard compliance, PII redaction & data portability tests passed!");
+	})
+	.catch((err) => {
+		console.error(err);
+		process.exit(1);
+	});

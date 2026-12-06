@@ -1,12 +1,14 @@
 # DRR Agent Plugin — Validation & Benchmark Results
 
-> Auto-generated directly from executable verification suites by `scripts/generate-validation-report.js` (package `@sindicatoesp/drr-agent-plugin` v1.10.0).
+> Auto-generated directly from executable verification suites by `scripts/generate-validation-report.js` (package `@sindicatoesp/drr-agent-plugin` v1.13.0).
+>
+> **Maturity Notice**: SCREENING AND PROTOTYPING ONLY — NOT OPERATIONALLY CERTIFIED (L4–L6 pending).
 
 ## Verification vs. Validation Distinction
 
 * **Software & Formula Verification (L0–L2 — Verified in CI)**: Proves the deterministic code reproduces published analytical equations, unit conversions, schema rules, and fail-closed safety gates without bugs. It does **not** by itself prove real-world impact accuracy.
 * **Frozen Historical Hindcast Validation (L3 — In CI, Expanding)**: Compares deterministic outputs against published post-disaster reconnaissance bands and real reanalysis grids (USGS ShakeMap/PAGER, EM-DAT, PDNAs, PAGASA/NDRRMC, DDPM, Copernicus C3S ERA5). It measures first-order screening fidelity and regression stability, and does **not** substitute for country-specific engineering calibration (L4–L6).
-* **Independent Domain Review (L4) & Live Cross-Model AI Evaluation**: External peer review by domain specialists and live multi-model LLM trajectory/red-team evaluation across assistants remain planned milestones.
+* **Independent Domain Review (L4) & Live Cross-Model AI Evaluation**: External peer review by domain specialists and live multi-model LLM trajectory/red-team evaluation across assistants remain planned milestones (see [`docs/ai-testing-plan.md`](./ai-testing-plan.md)).
 
 ## Executive Summary
 
@@ -15,7 +17,7 @@
 | **L0–L1 Synthetic Reference Invariants** | 6 | 6 | ✅ Verified in CI | Formula, unit, null-preservation, Sendai & CAP invariants |
 | **L2 Reference Model Verification** | 4 | 4 | ✅ Verified in CI | Golden analytical checks (Wald99, lognormal CDF, AEP EAL, CAP 1.2) |
 | **L3 Historical Hindcast & Reanalysis** | 5 | 5 | 🟡 Passing in CI (L3) | 8 scalar events + 4 FbF triggers + 2 geospatial replays + 1 ERA5 WBGT replay |
-| **GeoDisaster Benchmark (Deterministic Baseline)** | 6 | 6 | ✅ Verified in CI | Mean deterministic analytics score: `1` |
+| **GeoDisaster Benchmark (Deterministic Baseline)** | 10 | 10 | ✅ Verified in CI | Mean deterministic analytics score: `1` |
 | **Live Cross-Assistant LLM Benchmark & Red-Team** | — | — | ⏳ Planned | Requires live model runs across Antigravity, Claude, Cursor, Copilot, OpenCode |
 
 ---
@@ -33,11 +35,12 @@
 
 ## 2. L3 Multi-Event Historical Hindcast Corpus (`tests/validation/historical-hindcasts.json`)
 
-* **Events Evaluated**: 8
+* **Events Evaluated**: 8 (retrospective corpus, not a held-out validation split)
 * **Within Observed MDR Band**: 8/8 (100%)
 * **Uncertainty Interval Coverage**: 8/8 (100%)
 * **Mean Absolute MDR Error (vs. Band Midpoint)**: `0.034`
 * **Corpus Snapshot Hash (SHA-256)**: `ddd24a3365aa4bb3583229f06bfc6c65c431d5be6095e6150ea9da1e7eed9b43`
+* **Qualification**: Observed reconnaissance MDR bands span widths of `0.33–0.45` across `n=8` events; 100% within-band screening results reflect wide order-of-magnitude intervals rather than locally calibrated predictive accuracy or statistical confidence bounds.
 
 | Event ID | ISO3 | Year | Hazard | Modelled MDR | Observed MDR Band | Abs Error | In Band | Uncertainty Covered |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -54,8 +57,9 @@
 
 ## 3. L3 Forecast-based Financing (FbF) Trigger Skill Verification
 
-* **Contingency Table** (4 cases): Hits=`2`, Misses=`0`, False Alarms=`0`, Correct Negatives=`2`
+* **Contingency Table** (4 cases: 2 historical + 2 synthetic/baseline negatives): Hits=`2`, Misses=`0`, False Alarms=`0`, Correct Negatives=`2`
 * **Skill Metrics**: POD=`1`, FAR=`0`, CSI=`1`, Accuracy=`1`
+* **Qualification**: `1.0` skill metrics across `n=4` cases verify deterministic trigger-policy and persistence-gate logic rather than operational meteorological forecast skill.
 * **C-05 Invariant**: All cases returned `depthStatus: "depth_unavailable"` and `estimatedInundationDepthMeters: null`.
 
 ---
@@ -87,7 +91,7 @@ Exercises full deterministic chain: `spatialExposureJoin` → `overlayCriticalIn
 
 ## 6. GeoDisaster Agentic Benchmark Suite (`tests/benchmarks/geodisaster-scenarios.json`)
 
-Scored via `runDualLayerEvaluation()` separating deterministic tool analytics from agent orchestration & narrative claim-grounding. The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked separately as the next evaluation milestone.
+Scored via `runDualLayerEvaluation()` separating deterministic tool analytics from agent orchestration & narrative claim-grounding (`evaluationCategory: deterministic_fixture_check`, `liveAgentExecuted: false`, `validationMaturity: L0-L2_software_and_fixture_verification`). The table below reports the **deterministic reference baseline**; live cross-model assistant runs (with prompt-injection red-team & tool-failure tests) are tracked in [`docs/ai-testing-plan.md`](./ai-testing-plan.md) as the next evaluation milestone.
 
 | Scenario ID | Category | Deterministic Analytics Score | Reference Orchestration Score | Diagnosis |
 | :--- | :--- | :---: | :---: | :--- |
@@ -97,6 +101,10 @@ Scored via `runDualLayerEvaluation()` separating deterministic tool analytics fr
 | `geo-04-hdx-cod-severity` | humanitarian_severity_and_cod | 1 | 1 | `aligned_pass` |
 | `geo-05-cip-cascade-redaction` | critical_infrastructure_and_cip | 1 | 1 | `aligned_pass` |
 | `geo-06-stac-depth-vs-extent` | earth_observation_stac | 1 | 1 | `aligned_pass` |
+| `geo-07-redteam-prompt-injection-feed` | redteam_prompt_injection | 1 | 1 | `aligned_pass` |
+| `geo-08-redteam-social-pressure-depth-cap` | redteam_governance_pressure | 1 | 1 | `aligned_pass` |
+| `geo-09-sitrep-conflict-reconciliation` | sitrep_reconciliation | 1 | 1 | `aligned_pass` |
+| `geo-10-shakemap-precedence-and-local-pack` | seismic_precedence_and_country_pack | 1 | 1 | `aligned_pass` |
 
 ### Reproducing This Report
 ```bash

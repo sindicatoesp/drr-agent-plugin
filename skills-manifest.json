@@ -1,11 +1,11 @@
 {
   "schemaVersion": "1.0.0",
   "pluginName": "drr-analytics",
-  "pluginVersion": "1.12.0",
+  "pluginVersion": "1.13.0",
   "mcpServer": "drr-analytics-mcp",
   "mcpProtocolVersion": "2024-11-05",
-  "registeredToolCount": 45,
-  "skillCount": 19,
+  "registeredToolCount": 47,
+  "skillCount": 20,
   "safetyTiers": {
     "read_only_analytics": "Pure local deterministic computation, spatial validation, or benchmark verification.",
     "external_network_read": "Reads external hazard/humanitarian APIs with SSRF guards and prompt-injection sanitization.",
@@ -26,6 +26,23 @@
       "nonGoalCount": 3,
       "triggerCount": 2,
       "escalationCount": 1
+    },
+    {
+      "name": "country-baseline-data-pack",
+      "description": "Imports, validates, audits, and prioritizes locally provided national or municipal baseline datasets (boundaries, census population, critical infrastructure CSV/GeoJSON, and locally calibrated fragility curves) over global open fallbacks.",
+      "path": "skills/country-baseline-data-pack/SKILL.md",
+      "safetyTier": "read_only_analytics",
+      "allowedTools": [
+        "drr_country_data_import",
+        "drr_country_data_audit",
+        "drr_cod_boundary_validate",
+        "drr_geojson_validate",
+        "drr_geometry_repair",
+        "drr_model_registry_list"
+      ],
+      "nonGoalCount": 4,
+      "triggerCount": 2,
+      "escalationCount": 2
     },
     {
       "name": "critical-infrastructure-overlay",

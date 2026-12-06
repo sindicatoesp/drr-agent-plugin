@@ -18,7 +18,8 @@ const { fetchWeatherForecast } = require("../lib/openmeteo");
 const { aggregateBasinRainfall, screenRiverDischarge } = require("../lib/hydro");
 const { pushDraftDisasterRecord, fetchExposureFromDelta, fetchDeltaDocs, validateDeltaSchema } = require("../lib/delta");
 const { runOnce, runMonitoringCycle } = require("../lib/monitor");
-const { validateInputContract, createProvenanceManifest } = require("../lib/contracts");
+const { validateInputContract, createProvenanceManifest, MATURITY_BANNER } = require("../lib/contracts");
+const { resolveDeploymentProfile } = require("../lib/config");
 const { listRegisteredMethods, checkDomainApplicability } = require("../lib/registry");
 const { runReplayValidation } = require("../lib/replay");
 const { validateSendaiSubmission } = require("../lib/sendai");
@@ -34,7 +35,7 @@ const { ingestCriticalInfraOverlay } = require("../lib/infra-overlay");
 const { ingestOsmInterimCriticalInfra } = require("../lib/osm-infra");
 const { ingestHdxHapiData, searchHdxCkanCatalog, validateCodBoundaries, estimateHdxPolygonPopulation } = require("../lib/hdx");
 const { evaluateHumanitarianSeverity } = require("../lib/severity");
-const { runBenchmarkSuite } = require("../lib/benchmarks");
+const { runBenchmarkSuite, runDualLayerEvaluation } = require("../lib/benchmarks");
 const { reconcileAndDiffSitRep } = require("../lib/reconcile");
 const {
 	WORKFLOW_CATALOG,
@@ -43,6 +44,7 @@ const {
 	planGoalWorkflow,
 } = require("../lib/workflows");
 const { analyzeWithGemini } = require("../lib/gemini");
+const { importCountryDataPack, auditCountryDataPack } = require("../lib/country-pack");
 
 const pkg = require("../package.json");
 
@@ -1112,6 +1114,7 @@ const TOOLS = [
 				},
 				deltaDivisions: {
 					type: "array",
+					items: { type: "object" },
 					description: "Optional list of UNDRR DELTA division objects or P-code strings to reconcile against COD-AB",
 				},
 			},
@@ -1278,7 +1281,18 @@ const TOOLS = [
 				},
 				trajectories: {
 					type: "object",
-					description: "Optional map of { [scenarioId]: { toolsCalled: string[], output: object } } for evaluating an external LLM agent",
+					description:
+						"Optional map of { [scenarioId]: { toolsCalled: string[], output: object, agentResponseText?: string, agentClaims?: array } } for evaluating an external LLM agent",
+				},
+				dualLayer: {
+					type: "boolean",
+					description:
+						"When true, runs runDualLayerEvaluation() separating deterministic analytics from agent orchestration and claim-grounding diagnostics.",
+				},
+				requireLiveAgent: {
+					type: "boolean",
+					description:
+						"When true with dualLayer, rejects reference-only runs lacking a live agent runner (fail-closed guard).",
 				},
 			},
 		},
@@ -1403,6 +1417,49 @@ const TOOLS = [
 					type: "object",
 					description: "Optional offline Gemini generateContent response or pre-parsed payload for deterministic/air-gapped execution",
 				},
+			},
+		},
+	},
+	{
+		name: "drr_country_data_import",
+		description:
+			"Import and validate local CSV/GeoJSON country baseline data (administrative boundaries, census population, critical infrastructure, calibrated fragility overrides) into a SHA-256 provenance-tracked Country Baseline Data Pack.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				iso3: { type: "string", description: "3-letter ISO country code (e.g. 'PHL', 'IDN', 'THA')" },
+				countryName: { type: "string", description: "Country or municipality name" },
+				custodianAgency: { type: "string", description: "Authoritative data custodian (e.g. 'PSA / PHIVOLCS / OCD')" },
+				referenceYear: { type: "number", description: "Baseline reference/census year (e.g. 2025)" },
+				license: { type: "string", description: "Data license or internal government authorization tag" },
+				sensitivity: { type: "string", description: "CIP sensitivity level (public, eoc_internal, restricted_cip)" },
+				infrastructureCsv: { type: "string", description: "Inline CSV text of local critical infrastructure assets" },
+				infrastructureCsvFile: { type: "string", description: "Optional path to local infrastructure CSV file" },
+				infrastructureGeoJSON: { type: "object", description: "Inline GeoJSON FeatureCollection of local infrastructure assets" },
+				populationCsv: { type: "string", description: "Inline CSV text of P-code population counts" },
+				populationCsvFile: { type: "string", description: "Optional path to local population CSV file" },
+				populationJson: { type: "array", items: { type: "object" }, description: "Inline P-code population records array" },
+				boundariesGeoJSON: { type: "object", description: "Inline GeoJSON FeatureCollection of administrative boundaries" },
+				boundariesFile: { type: "string", description: "Optional path to local boundaries GeoJSON file" },
+				fragilityOverrides: { type: "object", description: "Optional locally calibrated fragility overrides object" },
+				fragilityOverridesFile: { type: "string", description: "Optional path to fragility-overrides.json" },
+				repairRequested: { type: "boolean", description: "Opt-in RFC 7946 boundary geometry repair" },
+				outputDir: { type: "string", description: "Target directory when writeFiles=true" },
+				writeFiles: { type: "boolean", description: "Write manifest.json and normalized layers to outputDir (default: false)" },
+			},
+		},
+	},
+	{
+		name: "drr_country_data_audit",
+		description:
+			"Run a Pre-Disaster Data Quality & Readiness Scorecard across a Country Baseline Data Pack (boundaries, population freshness/P-code match, 9-sector Sendai Target D infrastructure blind spots, and fragility calibration status).",
+		inputSchema: {
+			type: "object",
+			properties: {
+				packDir: { type: "string", description: "Path to Country Baseline Data Pack directory containing manifest.json" },
+				pack: { type: "object", description: "Optional already-imported Country Pack object to audit in memory" },
+				expectedAdminLevel: { type: "number", description: "Optional expected administrative level (e.g. 2)" },
+				referenceTime: { type: "string", description: "Optional ISO-8601 reference timestamp for deterministic freshness checks" },
 			},
 		},
 	},
@@ -1641,6 +1698,14 @@ async function handleToolCall(name, args) {
 		}
 
 		case "drr_benchmark_run": {
+			if (args.dualLayer === true) {
+				return runDualLayerEvaluation({
+					category: args.category,
+					scenarioId: args.scenarioId,
+					trajectories: args.trajectories,
+					requireLiveAgent: Boolean(args.requireLiveAgent),
+				});
+			}
 			return runBenchmarkSuite({
 				category: args.category,
 				scenarioId: args.scenarioId,
@@ -2027,6 +2092,17 @@ async function handleToolCall(name, args) {
 			});
 		}
 
+		case "drr_country_data_import": {
+			return importCountryDataPack(args || {});
+		}
+
+		case "drr_country_data_audit": {
+			return auditCountryDataPack(args.packDir || args.pack, {
+				expectedAdminLevel: args.expectedAdminLevel,
+				referenceTime: args.referenceTime,
+			});
+		}
+
 		default:
 			throw new Error(`Unknown tool: ${name}`);
 	}
@@ -2036,6 +2112,7 @@ async function handleToolCall(name, args) {
 const MAX_RPC_LINE_BYTES = 16 * 1024 * 1024; // 16 MB max JSON-RPC message size
 
 if (require.main === module) {
+	resolveDeploymentProfile();
 	const rl = readline.createInterface({
 		input: process.stdin,
 		output: process.stdout,
@@ -2084,7 +2161,12 @@ if (require.main === module) {
 					sendResponse(id, {
 						protocolVersion: PROTOCOL_VERSION,
 						capabilities: { tools: {}, prompts: {}, resources: {} },
-						serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+						serverInfo: {
+							name: SERVER_NAME,
+							version: SERVER_VERSION,
+							maturityNotice: MATURITY_BANNER,
+							deploymentProfile: resolveDeploymentProfile().profile,
+						},
 					});
 					break;
 

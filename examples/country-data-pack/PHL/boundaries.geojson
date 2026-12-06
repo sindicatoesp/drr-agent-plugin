@@ -1,0 +1,55 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "ADM0_PCODE": "PHL",
+        "ADM1_PCODE": "PH07",
+        "ADM2_PCODE": "PH0722",
+        "ADM2_EN": "Cebu",
+        "ADM1_EN": "Region VII",
+        "ISO3": "PHL",
+        "date": "2025-06-01",
+        "source": "PSA / NAMRIA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.75, 10.20],
+            [124.05, 10.20],
+            [124.05, 10.45],
+            [123.75, 10.45],
+            [123.75, 10.20]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "ADM0_PCODE": "PHL",
+        "ADM1_PCODE": "PH07",
+        "ADM2_PCODE": "PH0712",
+        "ADM2_EN": "Bohol",
+        "ADM1_EN": "Region VII",
+        "ISO3": "PHL",
+        "date": "2025-06-01",
+        "source": "PSA / NAMRIA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [123.80, 9.55],
+            [124.45, 9.55],
+            [124.45, 10.10],
+            [123.80, 10.10],
+            [123.80, 9.55]
+          ]
+        ]
+      }
+    }
+  ]
+}

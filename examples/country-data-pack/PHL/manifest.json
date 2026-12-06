@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "iso3": "PHL",
+  "countryName": "Philippines",
+  "custodianAgency": "OCD / PHIVOLCS / PSA / DepEd / DOH (Sample Municipal Pack)",
+  "referenceYear": 2025,
+  "license": "national_government_authorized",
+  "sensitivity": "eoc_internal",
+  "createdAt": "2025-06-01T00:00:00Z",
+  "layers": {
+    "boundaries": {
+      "file": "boundaries.geojson",
+      "format": "geojson",
+      "referenceYear": 2025,
+      "maxAgeDays": 1825
+    },
+    "population": {
+      "file": "population.csv",
+      "format": "csv",
+      "referenceYear": 2025,
+      "maxAgeDays": 1825
+    },
+    "infrastructure": {
+      "file": "infrastructure.csv",
+      "format": "csv",
+      "referenceYear": 2025,
+      "maxAgeDays": 730
+    },
+    "fragilityOverrides": {
+      "file": "fragility-overrides.json",
+      "format": "json",
+      "referenceYear": 2025,
+      "maxAgeDays": 3650
+    }
+  }
+}

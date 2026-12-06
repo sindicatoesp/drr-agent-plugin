@@ -1,5 +1,8 @@
 # Operational Playbook: When & By Whom to Run the DRR Agent Plugin
 
+> [!IMPORTANT]
+> **SCREENING AND PROTOTYPING ONLY — NOT OPERATIONALLY CERTIFIED.** The workflows below are **illustrative operational workflows** showing how an operator would integrate the plugin during L5 shadow piloting or tabletop exercises. Independent domain review (L4), institutional shadow piloting (L5), and local model calibration (L6) remain pending.
+
 This playbook outlines real-world operational scenarios, emergency management timelines, stakeholder personas, and step-by-step agent workflows across the disaster risk reduction lifecycle.
 
 ---
@@ -127,7 +130,7 @@ flowchart LR
 
 ## 3. Quick Operator Prompt Cheatsheet
 
-> For complete, per-skill prompt examples across all **19 DRR skills** and multi-skill prompt chains, see **[docs/skills-guide.md](./skills-guide.md)**.
+> For complete, per-skill prompt examples across all **20 DRR skills** and multi-skill prompt chains, see **[docs/skills-guide.md](./skills-guide.md)**.
 
 ### For EOC Watchstanders (USGS Earthquake & Draft CAP Alert)
 * **Agent Prompt**:
@@ -183,4 +186,21 @@ flowchart LR
   ```bash
   node bin/cli.js sendai-validate --file examples/thailand-flood-scenario/vulnerability-report.json
   node bin/cli.js delta-validate --file examples/thailand-flood-scenario/vulnerability-report.json
+  ```
+
+### For National / Municipal Data Custodians (Pre-Disaster Baseline Data Pack)
+* **Agent Prompt**:
+  ```text
+  Using the country-baseline-data-pack skill, import our local infrastructure CSV, census population
+  CSV, and administrative boundaries GeoJSON via drr_country_data_import, then run
+  drr_country_data_audit to surface any Sendai Target D sector blind spots, unmatched P-codes,
+  or stale population layers before emergency operations.
+  ```
+* **Direct CLI Equivalent**:
+  ```bash
+  node bin/cli.js country-data-import --iso3 PHL --year 2025 \
+    --infra-csv examples/country-data-pack/PHL/infrastructure.csv \
+    --pop-csv examples/country-data-pack/PHL/population.csv \
+    --boundaries examples/country-data-pack/PHL/boundaries.geojson
+  node bin/cli.js country-data-audit --pack examples/country-data-pack/PHL
   ```

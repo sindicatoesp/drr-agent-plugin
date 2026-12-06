@@ -37,14 +37,25 @@ const { ingestCriticalInfraOverlay } = require("../lib/infra-overlay");
 const { ingestOsmInterimCriticalInfra } = require("../lib/osm-infra");
 const { ingestHdxHapiData, searchHdxCkanCatalog, validateCodBoundaries, estimateHdxPolygonPopulation } = require("../lib/hdx");
 const { evaluateHumanitarianSeverity } = require("../lib/severity");
-const { runBenchmarkSuite } = require("../lib/benchmarks");
+const { runBenchmarkSuite, runDualLayerEvaluation } = require("../lib/benchmarks");
 const { reconcileAndDiffSitRep } = require("../lib/reconcile");
 const { analyzeWithGemini } = require("../lib/gemini");
+const { importCountryDataPack, auditCountryDataPack } = require("../lib/country-pack");
+const { resolveDeploymentProfile } = require("../lib/config");
+const { MATURITY_BANNER } = require("../lib/contracts");
 const pkg = require("../package.json");
 
 function printHelp() {
+	let profileLabel = "unknown";
+	try {
+		profileLabel = resolveDeploymentProfile().profile;
+	} catch (err) {
+		profileLabel = `INVALID (${err.message})`;
+	}
 	console.log(`
 DRR Analytics & Agent Plugin CLI v${pkg.version}
+Notice: ${MATURITY_BANNER}
+Active Deployment Profile: ${profileLabel}
 Disaster Risk Reduction Tools: GDACS, USGS, FDSN-WS/ShakeMap, Open-Meteo, OGC SensorThings, STAC EO Grids, Sendai Infra Overlay, OSM Interim Infra, HDX/HAPI & COD-AB, Humanitarian Severity, SitRep Reconciliation & Diff, Gemini AI Extraction/Translation/Visual Triage, Benchmarks, Hydro, Spatial/CRS/Raster, Fragility, CAP Alerts, Sendai, DELTA, Uncertainty, Appraisal & Replay
 
 Usage:
@@ -68,6 +79,8 @@ Commands:
   sitrep-reconcile     Reconcile multi-source impact claims (preserving conflicts) and/or diff two SitRep versions
   workflow-plan        Plan a goal-oriented DRR workflow with action tiers and clarification checks
   gemini-analyze       Google Gemini API structured field-claim extraction, numeric-fidelity brief translation, or visual damage triage
+  country-data-import  Import local CSV/GeoJSON layers into a Country Baseline Data Pack
+  country-data-audit   Audit a Country Baseline Data Pack for readiness, blind spots, and freshness
   benchmark            Run curated GeoDisaster-inspired multi-step DRR agent benchmark suite
   basin-rainfall       Aggregate rainfall forecasts (mm) across catchment polygon/points
   river-discharge      Screen GloFAS / Open-Meteo river discharge (m^3/s)
@@ -105,6 +118,7 @@ async function main() {
 		printHelp();
 		process.exit(0);
 	}
+	resolveDeploymentProfile();
 
 	const command = args[0];
 	const options = {};
@@ -893,6 +907,19 @@ async function main() {
 				const trajectories = options.trajectories
 					? JSON.parse(fs.readFileSync(options.trajectories, "utf8"))
 					: undefined;
+				if (options["dual-layer"]) {
+					const report = await runDualLayerEvaluation({
+						category: options.category,
+						scenarioId: options.scenario,
+						trajectories,
+						requireLiveAgent: Boolean(options["require-live-agent"]),
+					});
+					console.log(JSON.stringify(report, null, 2));
+					if (!report.deterministicBaseline.allPassed || !report.agentEvaluation.allPassed) {
+						process.exit(1);
+					}
+					break;
+				}
 				const report = await runBenchmarkSuite({
 					category: options.category,
 					scenarioId: options.scenario,
@@ -971,6 +998,41 @@ async function main() {
 					reportedAt: options["reported-at"],
 					model: options.model,
 					samplePayload,
+				});
+				console.log(JSON.stringify(result, null, 2));
+				break;
+			}
+
+			case "country-data-import": {
+				const result = importCountryDataPack({
+					iso3: options.iso3,
+					countryName: options.country,
+					custodianAgency: options.custodian,
+					referenceYear: options.year ? Number(options.year) : null,
+					license: options.license,
+					sensitivity: options.sensitivity,
+					infrastructureCsvFile: options["infra-csv"],
+					infrastructureFile: options["infra-geojson"],
+					populationCsvFile: options["pop-csv"],
+					populationFile: options["pop-file"],
+					boundariesFile: options.boundaries,
+					fragilityOverridesFile: options["fragility-overrides"],
+					repairRequested: options.repair === true,
+					outputDir: options["out-dir"],
+					writeFiles: options.write === true,
+				});
+				console.log(JSON.stringify(result, null, 2));
+				break;
+			}
+
+			case "country-data-audit": {
+				const packDir = options.pack || options._file;
+				if (!packDir) {
+					throw new Error("MISSING_REQUIRED_INPUT: --pack <packDir> is required.");
+				}
+				const result = auditCountryDataPack(packDir, {
+					expectedAdminLevel: options["admin-level"] ? Number(options["admin-level"]) : undefined,
+					referenceTime: options["reference-time"],
 				});
 				console.log(JSON.stringify(result, null, 2));
 				break;

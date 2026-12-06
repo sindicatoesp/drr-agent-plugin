@@ -80,7 +80,9 @@ if (schemaIssues === 0) pass(`All ${TOOLS.length} MCP tools have valid descripti
 
 // 3. Inventory & skills-manifest freshness (ignore volatile git branch/SHA header lines in CI)
 const stripVolatileGitLines = (md) =>
-	String(md || "").replace(/^- \*\*(?:Git Branch|Reference Baseline Commit \(`origin\/dev`\)|Current HEAD Commit)\*\*:.*$/gm, "");
+	String(md || "")
+		.replace(/\r\n/g, "\n")
+		.replace(/^- \*\*(?:Git Branch|Reference Baseline Commit \(`origin\/dev`\)|Current HEAD Commit)\*\*:.*$/gm, "");
 const expectedInv = stripVolatileGitLines(generateInventoryMarkdown());
 const actualInv = fs.existsSync(path.join(ROOT, "docs", "tool-inventory.md"))
 	? stripVolatileGitLines(fs.readFileSync(path.join(ROOT, "docs", "tool-inventory.md"), "utf8"))
@@ -110,6 +112,37 @@ if (!fs.existsSync(path.join(ROOT, "AGENTS.md"))) {
 	fail("AGENTS.md is missing from repository root");
 } else {
 	pass("AGENTS.md engineering instructions present");
+}
+
+// 5. Documentation & Validation Report Consistency
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const skillDirs = fs
+	.readdirSync(path.join(ROOT, "skills"))
+	.filter((name) => fs.statSync(path.join(ROOT, "skills", name)).isDirectory());
+const testFiles = fs
+	.readdirSync(path.join(ROOT, "tests"))
+	.filter((name) => name.startsWith("test-") && name.endsWith(".js"));
+
+const docChecks = [
+	{ file: "docs/validation-results.md", expected: `v${pkg.version}`, label: "package version" },
+	{ file: "PRIVACY.md", expected: `${TOOLS.length} tools`, label: "MCP tool count" },
+	{ file: "docs/operational-playbook.md", expected: `${skillDirs.length} DRR skills`, label: "skill count" },
+	{ file: "README.md", expected: `${libFiles.length} JS modules`, label: "lib module count" },
+	{ file: "README.md", expected: `${skillDirs.length} skills`, label: "README skill count" },
+	{ file: "README.md", expected: `${testFiles.length} test suites`, label: "README test suite count" },
+];
+
+let docDriftCount = 0;
+for (const dc of docChecks) {
+	const full = path.join(ROOT, dc.file);
+	const text = fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+	if (!text.includes(dc.expected)) {
+		docDriftCount++;
+		fail(`Documentation drift in ${dc.file}: expected '${dc.expected}' (${dc.label})`);
+	}
+}
+if (docDriftCount === 0) {
+	pass(`Documentation & validation report consistency verified (${docChecks.length} checks)`);
 }
 
 console.log("====================================================");
