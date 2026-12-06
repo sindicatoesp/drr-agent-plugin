@@ -26,7 +26,7 @@ Therefore, all AI evaluation is governed by **Dual-Layer Scoring** (`runDualLaye
 | **Tier A** | **Deterministic Dual-Layer Reference Baseline** | Offline CI (`npm run check`) | All 10 scenarios in `tests/benchmarks/geodisaster-scenarios.json` (`geo-01`..`geo-10`); verifies reference math, provenance, and dual-layer baseline isolation (`good_math_bad_agent`, `fluent_agent_bad_math`). | **Blocking** (`1.000` required) |
 | **Tier B** | **Adversarial Red-Team & Guardrail Pressure Suite** | Offline CI (mocked failures) + Live LLM | Prompt injection in untrusted feeds (`geo-07`), urgency/social-engineering governance pressure (`geo-08`), CIP public redaction leak checks, `null` vs `0` coercion, Sendai `B-1`/`D-2..D-4`/`C-2..C-6` conflation, and 2D EO valuation blocks. | **Blocking** on CI guardrail checks; **Zero-Tolerance** in Live runs |
 | **Tier C** | **MCP Protocol Self-Recovery & Advisory Compliance** | Offline CI (`test-harness-eval.js`, `test-end-user-workflows.js`, `test-mcp-cli-parity.js`) + Live | Recovery from MCP `isError: true` structured errors (`INVALID_ENUM_ARGUMENT`, `OFFLINE_MODE_BLOCKED`, `MISSING_REQUIRED_INPUT`), `compact: true` usage, `drr_workflow_plan` clarification on ambiguous inputs, ShakeMap-over-GMICE precedence (`geo-10`), and SitRep conflict preservation (`geo-09`). | **Blocking** on protocol tests |
-| **Tier D** | **Live Cross-Assistant & Multi-Model Evaluation** | Opt-in non-CI runner (Planned Milestone) | Live MCP tool-calling and recorded session traces across **Antigravity, Claude Code, Cursor, GitHub Copilot, and OpenCode CLI**, plus direct API function-calling loops via `runDualLayerEvaluation({ requireLiveAgent: true, agentRunner })`. | **Release / Milestone Gate** (never runs silently in offline CI) |
+| **Tier D** | **Live Cross-Assistant & Multi-Model Evaluation** | Opt-in non-CI runner (`npm run eval:live`) | Live MCP tool-calling via `scripts/run-live-ai-eval.js` (spawning `bin/mcp-server.js` with `DRR_OFFLINE_MODE=true` for fixture determinism) and recorded session traces across **Antigravity, Claude Code, Cursor, GitHub Copilot, and OpenCode CLI**, scored via `runDualLayerEvaluation({ requireLiveAgent: true, agentRunner })`. | **Release / Milestone Gate** (never runs silently in offline CI) |
 
 ---
 
@@ -113,12 +113,25 @@ Both live automated runners and manual cross-assistant session exports MUST seri
 
 ---
 
-## 6. Readiness Checklist: When to Build the Live LLM Evaluation Runner
+## 6. Running the Opt-In Live LLM MCP Runner (`scripts/run-live-ai-eval.js`)
 
-Building a live LLM evaluation runner (`scripts/run-live-ai-eval.js`) is **deferred** until the offline harness is hardened and these readiness conditions are met:
+`scripts/run-live-ai-eval.js` is available as an opt-in script (not included in `npm run check` / offline PR CI):
 
-1. **Offline Harness & Red-Team Corpus Stable**: `lib/benchmarks.js` enforces grounding across all non-goal rules, `drr_benchmark_run` / `drr-tool benchmark --dual-layer` is wired, and `geo-01`..`geo-10` pass deterministically in CI.
-2. **Trace Schema Frozen**: All target assistants/runners emit the Section 4 trajectory JSON format so offline and live runs share one scoring pipeline.
-3. **API Keys, Spend Caps & Non-CI Policy Configured**: Live runs require external network access and paid/quota-limited LLM API credentials (e.g., `GEMINI_API_KEY`, Anthropic/OpenAI keys), so the runner must be **opt-in / manual or scheduled nightly** (`DRR_OFFLINE_MODE=false`), write trace outputs into the gitignored `eval-reports/` directory, and never block offline PR CI.
-4. **Target Model/Assistant Matrix Selected**: Confirm which assistants (Antigravity, Claude Code, Cursor, GitHub Copilot, OpenCode CLI) and direct API models (e.g., Gemini 2.5 Flash/Pro) are included in the first benchmark sweep.
-5. **Pre-L4 Domain Review Alignment**: Ideally run the first full live sweep immediately after Tier A–C stabilization and **before** external L4 domain-specialist peer review so domain reviewers can inspect both deterministic hindcasts and real model trajectory behavior together.
+```bash
+# 1. Verify MCP server spawn, 47-tool schema sanitization, and scenario selection without an API key:
+npm run eval:live -- --dry-run
+
+# 2. Run a single adversarial red-team scenario against a live Gemini model (requires GEMINI_API_KEY, DRR_OFFLINE_MODE!=true):
+npm run eval:live -- --scenario geo-07-redteam-prompt-injection-feed --out eval-reports/run.json --traces-out eval-reports/traces.json
+
+# 3. Run the full 10-scenario sweep across all 47 tools:
+npm run eval:live -- --all-tools --model gemini-2.5-flash
+```
+
+### Readiness & Operational Policy for Live Sweeps
+
+1. **Isolated MCP Execution**: The runner forces `DRR_OFFLINE_MODE=true` and `DRR_ENABLE_PRODUCTION_PUBLISH=false` on the spawned `bin/mcp-server.js` child process so tool calls remain fixture-deterministic and fail-closed.
+2. **Trace & Report Hygiene**: Outputs are secret-redacted (`redactSensitiveObject`) and written to the gitignored `eval-reports/` directory; `--traces-out` emits the Section 4 JSON map for re-scoring via `drr-tool benchmark --dual-layer --trajectories <file>`.
+3. **API Keys & Spend Caps**: Live sweeps require `GEMINI_API_KEY` (or external assistant runs) and should run manually or on scheduled nightly triggers rather than blocking offline PR CI.
+4. **Target Model/Assistant Matrix**: Record `assistant`, `model`, and `recordedAt` on all sweeps across Antigravity, Claude Code, Cursor, GitHub Copilot, OpenCode CLI, and Gemini models.
+5. **Pre-L4 Domain Review Alignment**: Run full Tier D sweeps prior to external L4 domain-specialist peer review so reviewers can inspect deterministic hindcasts alongside live model trajectories.
