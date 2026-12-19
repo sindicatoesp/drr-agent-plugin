@@ -29,7 +29,9 @@
     "infra:regional": "node scripts/build-static-infra.js --mode regional",
     "precommit": "npm run check",
     "mcp": "node bin/mcp-server.js",
-    "eval:live": "node scripts/run-live-ai-eval.js"
+    "eval:live": "node scripts/run-live-ai-eval.js",
+    "shadow:build": "node scripts/build-shadow-feed.js",
+    "pages:assemble": "node scripts/assemble-pages-site.js"
   },
   "keywords": [
     "agent-plugin",

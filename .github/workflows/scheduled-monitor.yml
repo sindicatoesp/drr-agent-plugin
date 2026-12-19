@@ -30,7 +30,7 @@ on:
         default: false
         type: boolean
 
-# Least-privilege permissions: read-only repository contents, no write/publish privileges
+# Least-privilege default permissions: read-only repository contents, no write/commit privileges
 permissions:
   contents: read
 
@@ -47,6 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     # Job timeout (10 minutes) is strictly above the application runDeadlineMs (3 minutes) with ample cleanup margin
     timeout-minutes: 10
+    permissions:
+      contents: read
     env:
       # Enforce read-only shadow mode: never expose DELTA_MCP_API_KEY, MONITOR_WEBHOOK_URL, or DRR_ENABLE_PRODUCTION_PUBLISH
       DRR_ENABLE_PRODUCTION_PUBLISH: 'false'
@@ -65,11 +67,29 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Restore CAS Monitor State Cache
+        uses: actions/cache@v4
+        with:
+          path: .drr-state
+          key: drr-monitor-state-${{ inputs.scope_id || 'global' }}-${{ github.run_id }}
+          restore-keys: |
+            drr-monitor-state-${{ inputs.scope_id || 'global' }}-
+
       - name: Run Offline Verification Gate Before Live Ingestion
         run: |
           node scripts/lint.js
           node tests/test-monitor.js
           node tests/test-scheduled-monitoring.js
+          node tests/test-shadow-feed.js
+
+      - name: Fetch Previous Published Shadow Feed (Rolling 7-Day Window)
+        run: |
+          mkdir -p artifacts/shadow-feed
+          if curl -fsSL "https://sindicatoesp.github.io/drr-agent-plugin/data/shadow-monitor/latest.geojson" -o artifacts/prev-latest.geojson; then
+            node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('artifacts/prev-latest.geojson','utf8')); if(d.type!=='FeatureCollection') process.exit(1);" || rm -f artifacts/prev-latest.geojson
+          else
+            rm -f artifacts/prev-latest.geojson
+          fi
 
       - name: Execute Bounded Single-Run Shadow Monitor
         id: monitor_run
@@ -95,6 +115,20 @@ jobs:
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
           echo "Runner finished with exit code: $EXIT_CODE"
 
+      - name: Build Rolling 7-Day Shadow Feed (GeoJSON + Summary JSON)
+        if: always() && (steps.monitor_run.outputs.exit_code == '0' || steps.monitor_run.outputs.exit_code == '2')
+        run: |
+          PREV_ARG=""
+          if [ -f artifacts/prev-latest.geojson ]; then
+            PREV_ARG="--prev-feed artifacts/prev-latest.geojson"
+          fi
+          node scripts/build-shadow-feed.js \
+            --summary artifacts/monitor-export/run-summary.json \
+            --alerts-dir alerts \
+            $PREV_ARG \
+            --out-dir artifacts/shadow-feed \
+            --window-days 7
+
       - name: Publish Human-Readable Summary to Workflow Step Summary
         if: always()
         run: |
@@ -104,6 +138,17 @@ jobs:
             echo "### DRR Shadow Monitor Summary Unavailable" >> "$GITHUB_STEP_SUMMARY"
             echo "The monitor process terminated before writing \`run-summary.md\`." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Export Post-Processed Shadow Feed Artifact
+        if: always() && (steps.monitor_run.outputs.exit_code == '0' || steps.monitor_run.outputs.exit_code == '2')
+        uses: actions/upload-artifact@v4
+        with:
+          name: drr-shadow-feed-${{ inputs.scope_id || 'global' }}-${{ github.run_id }}
+          path: |
+            artifacts/shadow-feed/latest.geojson
+            artifacts/shadow-feed/latest-summary.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Export Machine-Readable & Human-Readable Evidence Artifacts
         if: always()
@@ -130,3 +175,51 @@ jobs:
             exit 0
           fi
           exit "$EXIT_CODE"
+
+  deploy-pages:
+    name: Publish Shadow Feed to GitHub Pages
+    needs: shadow-monitor
+    if: ${{ needs.shadow-monitor.result == 'success' && inputs.offline_smoke != true && (github.ref == 'refs/heads/main' || github.event_name == 'schedule') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+
+      - name: Download Post-Processed Shadow Feed Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: drr-shadow-feed-${{ inputs.scope_id || 'global' }}-${{ github.run_id }}
+          path: artifacts/shadow-feed
+
+      - name: Assemble Static GitHub Pages Site
+        run: |
+          node scripts/assemble-pages-site.js \
+            --out-dir _site \
+            --shadow-feed-dir artifacts/shadow-feed
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

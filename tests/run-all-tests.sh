@@ -45,8 +45,9 @@ node "$DIR/test-end-user-workflows.js"
 node "$DIR/test-gemini.js"
 node "$DIR/test-country-pack.js"
 node "$DIR/test-mcp-cli-parity.js"
+node "$DIR/test-shadow-feed.js"
 
 echo "=================================================="
-echo " 🎉 ALL 39 TEST SUITES PASSED SUCCESSFULLY!"
+echo " 🎉 ALL 40 TEST SUITES PASSED SUCCESSFULLY!"
 echo "=================================================="
 

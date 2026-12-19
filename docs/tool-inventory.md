@@ -7,16 +7,16 @@
 - **Package**: `@sindicatoesp/drr-agent-plugin` v1.14.0
 - **Plugin Manifest**: `drr-analytics` v1.14.0
 - **MCP Server**: `drr-analytics-mcp` v1.14.0 (protocol `2024-11-05`)
-- **Git Branch**: `main`
-- **Reference Baseline Commit (`origin/dev`)**: `d829c691e1c4603715b96278cbc3e7d85b5f356b`
-- **Current HEAD Commit**: `6873aab39594cc74cfbb46c2c6df3c3a7e10b97f`
+- **Git Branch**: `dev`
+- **Reference Baseline Commit (`origin/dev`)**: `2a52d99e6a0cb4015f7677b437e7590f1c10a093`
+- **Current HEAD Commit**: `2a52d99e6a0cb4015f7677b437e7590f1c10a093`
 - **Registered MCP Tools**: 47
 - **Registered CLI Subcommands**: 47
 - **Library Modules (`lib/*.js`)**: 37
 - **Public Exports (`lib/index.js`)**: 313
 - **Skills (`skills/*/SKILL.md`)**: 20
 - **Skills Manifest**: `skills-manifest.json`
-- **Test Suites (`tests/test-*.js`)**: 39
+- **Test Suites (`tests/test-*.js`)**: 40
 
 ### Documentation Reconciliation Note
 - **Historical 10-vs-11 discrepancy (`origin/dev`)**: `bin/mcp-server.js` registered 11 tools (including `drr_delta_docs`), whereas `docs/api-reference.md` documented 10 tools and omitted `drr_delta_docs`. Both `docs/api-reference.md` and `README.md` are now reconciled with the expanded registration baseline of **47 MCP tools**.
@@ -186,7 +186,7 @@
 - `skills/undrr-hip-hazard-classification/SKILL.md`
 - `skills/vulnerability-matrix/SKILL.md`
 
-## Automated Test Suites (39)
+## Automated Test Suites (40)
 
 - `tests/test-adam.js`
 - `tests/test-agent-eval-harness.js`
@@ -220,6 +220,7 @@
 - `tests/test-sendai-replay.js`
 - `tests/test-sensorthings.js`
 - `tests/test-severity.js`
+- `tests/test-shadow-feed.js`
 - `tests/test-shakemap.js`
 - `tests/test-spatial-hydro.js`
 - `tests/test-spatial.js`

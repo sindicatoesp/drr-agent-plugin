@@ -1,6 +1,6 @@
 # DRR Agent Plugin — Validation & Benchmark Results
 
-> Auto-generated directly from executable verification suites by `scripts/generate-validation-report.js` (package `@sindicatoesp/drr-agent-plugin` v1.13.0).
+> Auto-generated directly from executable verification suites by `scripts/generate-validation-report.js` (package `@sindicatoesp/drr-agent-plugin` v1.14.0).
 >
 > **Maturity Notice**: SCREENING AND PROTOTYPING ONLY — NOT OPERATIONALLY CERTIFIED (L4–L6 pending).
 
