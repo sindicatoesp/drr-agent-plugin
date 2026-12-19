@@ -350,3 +350,12 @@ When operating via scheduled workflows (e.g. `.github/workflows/scheduled-monito
 - **`1` (`failed`)**: Configuration error, unavailable/corrupt state backend (`STATE_BACKEND_UNAVAILABLE` / `STATE_CORRUPT`), fencing rejection, or all feeds unavailable (`no_usable_data`).
 - **`skipped` (`lock_held`)**: Emits structured `status: "skipped", skipReason: "lock_held"` with configurable `--skipped-exit-code` (default `0`).
 
+### GitHub Actions Pages Shadow Feed (Option A — Zero Automated Commits)
+
+The scheduled shadow monitor (`.github/workflows/scheduled-monitor.yml`) publishes a sanitized, rolling 7-day public feed without committing automated updates to `main` or `dev`:
+
+1. **`scripts/build-shadow-feed.js`** (`npm run shadow:build`): Post-processes `run-summary.json` (plus optional `alerts/*.assessment.json` fallbacks and previous `latest.geojson`) into two RFC 7946 / JSON files: `data/shadow-monitor/latest.geojson` and `data/shadow-monitor/latest-summary.json`. Reuses `lib/security.js`, `lib/hips.js`, `lib/severity.js`, `lib/spatial.js`, and `lib/contracts.js`, preserving `maxEventAgeHours: 72` (`active_72h` vs `recent_7d`) and `unknown ≠ 0` (`null` for out-of-coverage exposure).
+2. **`scripts/assemble-pages-site.js`** (`npm run pages:assemble`): Stages only allowlisted public site assets (`index.html`, `shadow-monitor.html`, `docs/`, `examples/`, manifests, licenses) plus `data/shadow-monitor/{latest.geojson,latest-summary.json}` into `_site/`.
+3. **`.github/workflows/pages-deploy.yml`**: Re-deploys static site updates on push to `main` while preserving the live published `data/shadow-monitor/` JSON/GeoJSON snapshot.
+4. **One-time GitHub setting**: Set **Settings → Pages → Source** to **GitHub Actions**.
+5. **Local preview**: Run `node bin/serve.js` and visit `http://localhost:3300/index.html` and `http://localhost:3300/shadow-monitor.html`.

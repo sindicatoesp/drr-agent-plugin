@@ -32,6 +32,7 @@ This plugin equips AI coding assistants and autonomous agents with sourced domai
 * **Operational Playbook**: See **[docs/operational-playbook.md](docs/operational-playbook.md)**.
 * **Country Baseline Data Pack Guide**: See **[docs/country-baseline-data-pack-guide.md](docs/country-baseline-data-pack-guide.md)** (how national/municipal agencies onboard local CSV/GeoJSON boundaries, population, infrastructure & calibrated fragility curves).
 * **Offline Copernicus CDS / ERA5 → STAC Workflow**: See **[docs/offline-cds-stac-workflow.md](docs/offline-cds-stac-workflow.md)** (how to preprocess NetCDF/GRIB climate reanalyses into zero-dep `rasterGrid` JSON snapshots).
+* **Live Shadow Monitor Observatory**: See **[shadow-monitor.html](shadow-monitor.html)** (map-first rolling 7-day read-only feed published via GitHub Actions Pages with zero automated commits; built by `scripts/build-shadow-feed.js` and `scripts/assemble-pages-site.js`).
 
 ### Directory Structure & Layout
 
@@ -128,7 +129,7 @@ drr-agent-plugin/
 │   ├── undrr-hip-hazard-classification/
 │   └── vulnerability-matrix/
 ├── examples/                   # Executable real-world scenarios & fixtures
-└── tests/                      # Full automated test suite (39 test suites + benchmarks/ + validation/)
+└── tests/                      # Full automated test suite (40 test suites + benchmarks/ + validation/)
     ├── benchmarks/
     │   └── geodisaster-scenarios.json
     ├── validation/

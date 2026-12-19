@@ -303,6 +303,8 @@ if (require.main === module) {
 		console.log("\x1b[1m\x1b[36m==================================================\x1b[0m");
 		console.log("\x1b[1m\x1b[32m 🚀 DRR Agent Plugin Presentation & Tile Server \x1b[0m");
 		console.log("\x1b[1m\x1b[36m==================================================\x1b[0m");
+		console.log(`  \x1b[1mMain Page:\x1b[0m     http://localhost:${PORT}/index.html`);
+		console.log(`  \x1b[1mShadow Map:\x1b[0m    http://localhost:${PORT}/shadow-monitor.html`);
 		console.log(`  \x1b[1mAlerts Index:\x1b[0m  http://localhost:${PORT}/alerts/`);
 		console.log(`  \x1b[1mLocal URL:\x1b[0m     http://localhost:${PORT}/docs/presentation/gis-map-presentation.html`);
 		console.log(`  \x1b[1mSlide Deck:\x1b[0m    http://localhost:${PORT}/docs/presentation/slides.html`);
