@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Shadow Monitor Observatory — DRR Agent Plugin</title>
+  <meta name="description" content="Map-first, read-only shadow monitor observatory displaying rolling 7-day post-processed disaster telemetry (USGS, GDACS, Open-Meteo), UNDRR HIP classification, JIAF severity screening, and feed provenance." />
+  <meta property="og:title" content="Live Shadow Monitor Observatory — DRR Agent Plugin" />
+  <meta property="og:description" content="Automated 3-hour shadow monitor feed (72h active ingestion, 7-day rolling view) with Leaflet Esri World Dark Gray Canvas mapping and offline vector fallback." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c2236'/%3E%3Ctext x='16' y='21' font-family='monospace' font-size='11' font-weight='700' fill='%23f7f5f0' text-anchor='middle'%3EDRR%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" />
+  <style>
+    :root {
+      --paper: #f7f5f0;
+      --paper-elevated: #ffffff;
+      --paper-warm: #efeae0;
+      --ink: #0b1b2b;
+      --ink-soft: #3a4c5e;
+      --ink-muted: #647486;
+      --hairline: #ddd6c9;
+      --hairline-strong: #c5bcac;
+      --ocean: #0c2236;
+      --ocean-deep: #071522;
+      --teal: #0f766e;
+      --teal-soft: rgba(15, 118, 110, 0.1);
+      --signal: #c94a1e;
+      --signal-soft: rgba(201, 74, 30, 0.11);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.11);
+      --alert-red: #ef4444;
+      --alert-orange: #f97316;
+      --alert-yellow: #eab308;
+      --alert-green: #10b981;
+      --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+      --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --radius: 14px;
+      --max-w: 1180px;
+      --max-w-wide: 1400px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.55;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Subtle archival paper grain overlay matching index.html */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button, input { font-family: inherit; }
+
+    .wrap {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+    .wrap-wide {
+      max-width: var(--max-w-wide);
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    /* Sticky Top Navigation (mirrors index.html) */
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      background: rgba(247, 245, 240, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--hairline);
+      transition: box-shadow 0.3s var(--ease-out);
+    }
+    .site-nav.scrolled {
+      box-shadow: 0 8px 28px rgba(11, 27, 43, 0.06);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--ocean);
+      color: var(--paper);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      position: relative;
+      overflow: hidden;
+    }
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      right: -4px;
+      bottom: -4px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-soft);
+    }
+    .nav-links a {
+      position: relative;
+      padding: 4px 0;
+      transition: color 0.2s ease;
+    }
+    .nav-links a::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 1.5px;
+      background: var(--ink);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.28s var(--ease-out);
+    }
+    .nav-links a:hover, .nav-links a.active { color: var(--ink); }
+    .nav-links a:hover::after, .nav-links a.active::after { transform: scaleX(1); }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-out), background 0.2s ease, border-color 0.2s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: translateY(1px) scale(0.99); }
+    .btn-primary {
+      background: var(--ocean);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(12, 34, 54, 0.14);
+    }
+    .btn-primary:hover { background: #143350; transform: translateY(-1px); }
+    .btn-ghost {
+      padding: 7px 13px;
+      color: var(--ink-soft);
+      border-color: var(--hairline);
+      background: var(--paper-elevated);
+    }
+    .btn-ghost:hover { color: var(--ink); border-color: var(--ink); }
+    .btn-outline {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--hairline-strong);
+    }
+    .btn-outline:hover { background: var(--paper-elevated); border-color: var(--ink); }
+    .btn-sm { padding: 5px 11px; font-size: 11.5px; }
+
+    /* Compact Editorial Header Strip (keeps map above the fold) */
+    .obs-header {
+      padding: 20px 0 14px;
+    }
+    .obs-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .obs-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--teal);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .obs-title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(1.9rem, 3.2vw, 2.65rem);
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      margin: 0;
+      color: var(--ink);
+    }
+    .obs-title em { font-style: italic; color: var(--signal); }
+
+    .obs-status-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .gov-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--paper-elevated);
+      border: 1px solid var(--hairline-strong);
+      color: var(--ink-soft);
+    }
+    .gov-pill.fresh { border-color: rgba(15, 118, 110, 0.35); background: var(--teal-soft); color: var(--teal); }
+    .gov-pill.stale { border-color: rgba(180, 83, 9, 0.4); background: var(--amber-soft); color: var(--amber); }
+    .gov-pill.demo { border-color: rgba(201, 74, 30, 0.4); background: var(--signal-soft); color: var(--signal); }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      flex-shrink: 0;
+    }
+    .gov-pill.stale .status-dot { background: var(--amber); }
+    .gov-pill.demo .status-dot { background: var(--signal); }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--paper-warm);
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .mode-btn.active {
+      background: var(--ocean);
+      color: #ffffff;
+    }
+
+    .stale-banner {
+      display: none;
+      margin-top: 10px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(180, 83, 9, 0.3);
+      color: #7c3504;
+      font-size: 12.5px;
+      font-family: var(--mono);
+    }
+    .stale-banner.visible { display: block; }
+
+    /* Filter Toolbar (mirrors .filter-tab aesthetic) */
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0 14px;
+    }
+    .filter-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--hairline-strong);
+      margin: 0 4px;
+    }
+    .filter-tab {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline);
+      background: var(--paper-elevated);
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .filter-tab:hover { border-color: var(--ink); color: var(--ink); }
+    .filter-tab.active {
+      background: var(--ocean);
+      color: #ffffff;
+      border-color: var(--ocean);
+    }
+    .filter-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .search-input {
+      border: 1px solid var(--hairline-strong);
+      background: var(--paper-elevated);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 5px 13px;
+      font-size: 12.5px;
+      min-width: 195px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--ocean); }
+    .count-readout {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    /* Dark-Ocean Map-First Observatory Stage */
+    .map-stage-section {
+      padding-bottom: 42px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .map-stage {
+      position: relative;
+      display: flex;
+      background: var(--ocean-deep);
+      border-radius: 20px;
+      border: 1px solid rgba(11, 27, 43, 0.22);
+      box-shadow: 0 24px 56px rgba(11, 27, 43, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      height: 72vh;
+      min-height: 520px;
+      max-height: 780px;
+    }
+    .map-pane {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      background: #071522;
+    }
+    #leafletMap, #fallbackCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #fallbackCanvas {
+      display: none;
+      cursor: grab;
+    }
+    #fallbackCanvas:active { cursor: grabbing; }
+    .map-pane.offline-mode #leafletMap { display: none; }
+    .map-pane.offline-mode #fallbackCanvas { display: block; }
+
+    /* Top/bottom dark-ocean HUD chips */
+    .map-hud-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 410;
+      gap: 10px;
+    }
+    .map-hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      pointer-events: auto;
+    }
+    .hud-btn {
+      background: rgba(7, 21, 34, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #dbe7f3;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .hud-btn:hover { background: rgba(12, 34, 54, 0.96); border-color: rgba(255, 255, 255, 0.3); }
+    .hud-btn.active { border-color: #5eead4; color: #5eead4; }
+    .hud-badge {
+      background: rgba(7, 21, 34, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #9cb3c9;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+    }
+
+    .map-hud-legend {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 410;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(7, 21, 34, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #a8bed4;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      pointer-events: auto;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .legend-ring {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid #5eead4;
+      display: inline-block;
+    }
+
+    /* Canvas hover tooltip */
+    .canvas-tooltip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 420;
+      background: rgba(7, 21, 34, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f1f5f9;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      line-height: 1.4;
+      max-width: 240px;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+    }
+    .canvas-tooltip.visible { opacity: 1; transform: translateY(0); }
+    .tt-code { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 2px; }
+    .tt-title { font-weight: 600; margin-bottom: 2px; }
+    .tt-meta { font-family: var(--mono); font-size: 10.5px; color: #9cb3c9; }
+
+    /* Leaflet marker styling + Active <=72h pulse */
+    .leaflet-container { background: #071522 !important; font-family: var(--sans); }
+    .leaflet-control-zoom { border: 1px solid rgba(255,255,255,0.14) !important; margin-bottom: 54px !important; margin-right: 14px !important; }
+    .leaflet-control-zoom a {
+      background: rgba(7, 21, 34, 0.9) !important;
+      color: #dbe7f3 !important;
+      border-bottom-color: rgba(255,255,255,0.12) !important;
+    }
+    .leaflet-control-zoom a:hover { background: #0c2236 !important; color: #ffffff !important; }
+    .leaflet-control-attribution {
+      background: rgba(7, 21, 34, 0.72) !important;
+      color: #8ea5ba !important;
+      font-size: 10px !important;
+    }
+    .leaflet-control-attribution a { color: #5eead4 !important; }
+
+    .drr-marker-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .drr-marker-core {
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.16s ease;
+    }
+    .drr-marker-wrap:hover .drr-marker-core,
+    .drr-marker-wrap.selected .drr-marker-core {
+      transform: scale(1.24);
+      border-color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.55), 0 4px 16px rgba(0, 0, 0, 0.6);
+    }
+    .drr-marker-pulse {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      opacity: 0;
+      animation: drr-pulse 2.4s ease-out infinite;
+    }
+    .drr-marker-wrap.recent { opacity: 0.62; }
+    @keyframes drr-pulse {
+      0% { transform: scale(0.7); opacity: 0.8; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    /* Honest Empty-State Overlay */
+    .empty-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 415;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+    .empty-overlay.visible { display: flex; }
+    .empty-card {
+      pointer-events: auto;
+      max-width: 460px;
+      background: rgba(247, 245, 240, 0.96);
+      color: var(--ink);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+    .empty-card .eyebrow {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--teal);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .empty-card h3 {
+      font-family: var(--serif);
+      font-size: 1.6rem;
+      font-weight: 400;
+      margin: 0 0 8px;
+      line-height: 1.15;
+    }
+    .empty-card p {
+      font-size: 13.5px;
+      color: var(--ink-soft);
+      margin: 0 0 16px;
+    }
+
+    /* Collapsible Docked Inspector Drawer */
+    .inspector-drawer {
+      width: 0;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      overflow: hidden;
+      background: var(--paper-elevated);
+      color: var(--ink);
+      border-left: 0 solid var(--hairline);
+      transition: width 0.28s var(--ease-out), opacity 0.2s ease, visibility 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 430;
+    }
+    .inspector-drawer.open {
+      width: 390px;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      border-left: 1px solid var(--hairline);
+    }
+    .inspector-head {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--paper);
+    }
+    .inspector-close {
+      border: 1px solid var(--hairline-strong);
+      background: var(--paper-elevated);
+      color: var(--ink);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .inspector-close:hover { background: var(--ocean); color: #ffffff; border-color: var(--ocean); }
+    .inspector-body {
+      padding: 16px 18px 22px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 13px;
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .badge-red { background: rgba(239, 68, 68, 0.12); color: #b91c1c; border-color: rgba(239, 68, 68, 0.35); }
+    .badge-orange { background: rgba(249, 115, 22, 0.13); color: #c2410c; border-color: rgba(249, 115, 22, 0.35); }
+    .badge-yellow { background: rgba(234, 179, 8, 0.16); color: #854d0e; border-color: rgba(202, 138, 4, 0.35); }
+    .badge-green { background: rgba(16, 185, 129, 0.12); color: #047857; border-color: rgba(16, 185, 129, 0.32); }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border-color: rgba(15, 118, 110, 0.25); }
+    .badge-muted { background: var(--paper-warm); color: var(--ink-muted); border-color: var(--hairline); }
+    .badge-signal { background: var(--signal-soft); color: var(--signal); border-color: rgba(201, 74, 30, 0.3); }
+
+    .inspector-title {
+      font-family: var(--serif);
+      font-size: 1.45rem;
+      font-weight: 400;
+      line-height: 1.15;
+      margin: 0 0 3px;
+    }
+    .inspector-region {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+    .insp-section {
+      border-top: 1px solid var(--hairline);
+      padding-top: 12px;
+    }
+    .insp-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .kpi-box {
+      background: var(--paper);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .kpi-k { font-family: var(--mono); font-size: 10px; color: var(--ink-muted); }
+    .kpi-v { font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--ink); margin-top: 2px; word-break: break-word; }
+    .kpi-v.null-val { color: var(--ink-muted); font-style: italic; font-weight: 400; }
+
+    .severity-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .sev-seg {
+      height: 8px;
+      border-radius: 4px;
+      background: var(--paper-warm);
+      border: 1px solid var(--hairline);
+    }
+    .sev-seg.on-1 { background: #10b981; border-color: #059669; }
+    .sev-seg.on-2 { background: #84cc16; border-color: #65a30d; }
+    .sev-seg.on-3 { background: #eab308; border-color: #ca8a04; }
+    .sev-seg.on-4 { background: #f97316; border-color: #ea580c; }
+    .sev-seg.on-5 { background: #ef4444; border-color: #dc2626; }
+
+    .insp-note {
+      background: var(--paper);
+      border-left: 3px solid var(--amber);
+      padding: 8px 10px;
+      border-radius: 0 8px 8px 0;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+    .insp-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      display: grid;
+      gap: 4px;
+    }
+    .insp-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Below-the-fold Sections */
+    section.band {
+      padding: 64px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .section-eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--teal);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .section-title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(1.8rem, 3vw, 2.5rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .section-desc {
+      font-size: 14.5px;
+      color: var(--ink-soft);
+      max-width: 52ch;
+      margin: 0;
+    }
+
+    /* Feed Health Cards & Provenance Grid */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .health-card {
+      background: var(--paper-elevated);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .health-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .health-source {
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .health-meta {
+      display: grid;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-soft);
+    }
+
+    .provenance-strip {
+      background: var(--paper-elevated);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .prov-k {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+    .prov-v {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink);
+      word-break: break-all;
+    }
+    .download-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    /* Event Ledger Table */
+    .table-card {
+      background: var(--paper-elevated);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table.ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+      font-size: 13px;
+    }
+    table.ledger-table th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--paper);
+    }
+    table.ledger-table td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--hairline);
+      vertical-align: middle;
+    }
+    table.ledger-table tbody tr {
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    table.ledger-table tbody tr:hover { background: var(--paper); }
+    table.ledger-table tbody tr.selected { background: var(--teal-soft); }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .muted { color: var(--ink-muted); }
+
+    /* Footer (mirrors index.html) */
+    footer {
+      padding: 48px 0 58px;
+      background: var(--paper-warm);
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 32px;
+    }
+    .footer-brand p {
+      font-size: 13.5px;
+      color: var(--ink-soft);
+      max-width: 44ch;
+      margin: 12px 0 0;
+    }
+    .footer-cols { display: flex; gap: 48px; flex-wrap: wrap; }
+    .footer-col h4 {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--ink-muted);
+      margin: 0 0 12px;
+    }
+    .footer-col ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--ink-soft);
+    }
+    .footer-col a:hover { color: var(--ink); text-decoration: underline; }
+
+    @media (max-width: 1024px) {
+      .nav-links { display: none; }
+      .health-grid { grid-template-columns: repeat(2, 1fr); }
+      .provenance-strip { grid-template-columns: repeat(2, 1fr); }
+      .inspector-drawer.open {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(390px, 100%);
+        box-shadow: -12px 0 36px rgba(0, 0, 0, 0.35);
+      }
+    }
+    @media (max-width: 640px) {
+      .wrap, .wrap-wide { padding: 0 16px; }
+      .map-stage { height: 66vh; min-height: 460px; }
+      .health-grid, .provenance-strip { grid-template-columns: 1fr; }
+      .search-input { min-width: 140px; flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-nav" id="siteNav">
+    <div class="wrap-wide nav-inner">
+      <a class="brand" href="./index.html" id="brandHome">
+        <span class="brand-mark">DRR</span>
+        <span>DRR Agent Plugin</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="./index.html">← Main Page</a>
+        <a href="#observatory" class="active">Live Map</a>
+        <a href="#health">Feed Health</a>
+        <a href="#ledger">Event Ledger</a>
+        <a href="./index.html#pipeline">Architecture</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="./docs/presentation/gis-map-presentation.html">GIS Console</a>
+        <a class="btn btn-ghost" href="./index.html">Main Page</a>
+        <a class="btn btn-primary" href="https://github.com/sindicatoesp/drr-agent-plugin" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Compact Editorial Header -->
+    <section class="obs-header" id="observatory">
+      <div class="wrap-wide">
+        <div class="obs-header-row">
+          <div>
+            <div class="obs-kicker">Automated Shadow Monitor · 3-Hour Cadence · 72h Ingestion / 7d Rolling Display</div>
+            <h1 class="obs-title">Global Shadow Monitor &amp; <em>Post-Processed</em> Observatory.</h1>
+          </div>
+          <div class="obs-status-group">
+            <span class="gov-pill" title="Strictly read-only; no public CAP warnings or external writes">
+              READ-ONLY · DRAFT SCREENING ONLY
+            </span>
+            <span class="gov-pill fresh" id="freshnessPill">
+              <span class="status-dot"></span>
+              <span id="freshnessText">Loading snapshot…</span>
+            </span>
+            <div class="mode-switch" role="group" aria-label="Dataset source toggle">
+              <button type="button" class="mode-btn active" id="btnLiveMode">Live Feed</button>
+              <button type="button" class="mode-btn" id="btnDemoMode">Demo Preview</button>
+            </div>
+          </div>
+        </div>
+        <div class="stale-banner" id="staleBanner" role="status"></div>
+
+        <!-- Filter Toolbar -->
+        <div class="filter-toolbar">
+          <div class="filter-cluster" role="group" aria-label="Time window filter">
+            <button type="button" class="filter-tab active" data-window="7d" id="winBtn7d">All 7 Days</button>
+            <button type="button" class="filter-tab" data-window="active_72h" id="winBtn72h">Active ≤72h</button>
+            <span class="filter-sep" aria-hidden="true"></span>
+            <button type="button" class="filter-tab active" data-alert="all">All Alerts</button>
+            <button type="button" class="filter-tab" data-alert="red"><span class="filter-dot" style="background:#ef4444"></span>Red</button>
+            <button type="button" class="filter-tab" data-alert="orange"><span class="filter-dot" style="background:#f97316"></span>Orange</button>
+            <button type="button" class="filter-tab" data-alert="yellow"><span class="filter-dot" style="background:#eab308"></span>Yellow</button>
+            <button type="button" class="filter-tab" data-alert="green"><span class="filter-dot" style="background:#10b981"></span>Green (Ledger)</button>
+            <span class="filter-sep" aria-hidden="true"></span>
+            <button type="button" class="filter-tab active" data-hazard="all">All Hazards</button>
+            <button type="button" class="filter-tab" data-hazard="earthquake">Seismic</button>
+            <button type="button" class="filter-tab" data-hazard="cyclone">Cyclone</button>
+            <button type="button" class="filter-tab" data-hazard="flood">Flood</button>
+            <button type="button" class="filter-tab" data-hazard="volcano">Volcano</button>
+          </div>
+          <div class="filter-cluster">
+            <input type="search" class="search-input" id="searchInput" placeholder="Search region, title, HIP…" aria-label="Search events" />
+            <span class="count-readout" id="countReadout">0 events</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Map-First Observatory Stage -->
+    <section class="map-stage-section">
+      <div class="wrap-wide">
+        <div class="map-stage" id="mapStage">
+          <div class="map-pane" id="mapPane">
+            <div id="leafletMap" aria-label="Interactive world hazard map"></div>
+            <canvas id="fallbackCanvas" aria-label="Offline vector world hazard map"></canvas>
+            <div class="canvas-tooltip" id="canvasTooltip" role="status" aria-live="polite"></div>
+
+            <div class="map-hud-top">
+              <div class="map-hud-group">
+                <button type="button" class="hud-btn" id="btnFitAll">Fit All Events</button>
+                <button type="button" class="hud-btn active" id="btnToggleBuffers">Footprint Buffers: ON</button>
+                <button type="button" class="hud-btn" id="btnToggleRenderer">Switch Renderer</button>
+              </div>
+              <span class="hud-badge" id="rendererBadge">INITIALIZING MAP…</span>
+            </div>
+
+            <div class="map-hud-legend">
+              <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Red</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#f97316"></span>Orange</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#eab308"></span>Yellow</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Green</span>
+              <span class="legend-item"><span class="legend-ring"></span>Active ≤72h</span>
+              <span class="legend-item" style="opacity:0.65"><span class="legend-dot" style="background:#94a3b8"></span>Recent 3–7d</span>
+            </div>
+
+            <div class="empty-overlay" id="emptyOverlay">
+              <div class="empty-card">
+                <div class="eyebrow" id="emptyEyebrow">NO MATCHING EVENTS</div>
+                <h3 id="emptyTitle">No qualifying alerts in the current window</h3>
+                <p id="emptyDesc">No events met configured screening thresholds in the monitored window and sources; this indicates no matching feed events, not an absence of physical hazard risk.</p>
+                <button type="button" class="btn btn-primary btn-sm" id="btnEmptyDemo">Preview Demo Dataset</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Collapsible Docked Event Inspector Drawer -->
+          <aside class="inspector-drawer" id="inspectorDrawer" aria-label="Selected Event Inspector">
+            <div class="inspector-head">
+              <div>
+                <div class="badge-row" id="inspBadges"></div>
+                <h2 class="inspector-title" id="inspTitle">Select an event</h2>
+                <div class="inspector-region" id="inspRegion">—</div>
+              </div>
+              <button type="button" class="inspector-close" id="btnCloseInspector" aria-label="Close inspector">×</button>
+            </div>
+            <div class="inspector-body" id="inspectorBody"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Run Provenance & Feed Health -->
+    <section class="band" id="health">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Operational Transparency</div>
+            <h2 class="section-title">Feed Health &amp; Snapshot Provenance</h2>
+          </div>
+          <p class="section-desc">
+            Every published snapshot is produced deterministically from read-only public feeds, hashed with SHA-256, and verified before GitHub Pages deployment. GitHub Actions schedules may be delayed or pause after 60 days of repository inactivity.
+          </p>
+        </div>
+
+        <div class="health-grid" id="healthGrid"></div>
+
+        <div class="provenance-strip" id="provenanceStrip"></div>
+
+        <div class="download-row">
+          <a class="btn btn-primary btn-sm" href="./data/shadow-monitor/latest.geojson" download="latest.geojson">Download latest.geojson ↓</a>
+          <a class="btn btn-outline btn-sm" href="./data/shadow-monitor/latest-summary.json" download="latest-summary.json">Download latest-summary.json ↓</a>
+          <a class="btn btn-outline btn-sm" id="actionsRunLink" href="https://github.com/sindicatoesp/drr-agent-plugin/actions/workflows/scheduled-monitor.yml" target="_blank" rel="noopener noreferrer">View Actions Run History ↗</a>
+          <a class="btn btn-ghost btn-sm" href="./index.html">← Return to Main Overview</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Searchable Event Ledger -->
+    <section class="band" id="ledger">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Rolling 7-Day Ledger</div>
+            <h2 class="section-title">Screened Events &amp; Audit Table</h2>
+          </div>
+          <p class="section-desc">
+            Includes all qualifying tiers (Red, Orange, Yellow, and Green ledger-only). Missing exposure or loss estimates remain explicitly marked <code>Unavailable</code> rather than coerced to zero.
+          </p>
+        </div>
+
+        <div class="table-card">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Alert</th>
+                <th>Window</th>
+                <th>Event &amp; Region</th>
+                <th>Hazard / HIP</th>
+                <th>Intensity</th>
+                <th>Exposure Status</th>
+                <th>Event Time (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="./index.html">
+          <span class="brand-mark">DRR</span>
+          <span>DRR Agent Plugin</span>
+        </a>
+        <p>
+          Open-source Disaster Risk Reduction analytics plugin (Apache-2.0). This shadow monitor is strictly read-only, non-authoritative, and NOT for life-safety warnings or official loss reporting.
+        </p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4>Observatory &amp; Pages</h4>
+          <ul>
+            <li><a href="./index.html">Main Overview Page</a></li>
+            <li><a href="./docs/presentation/gis-map-presentation.html">Offline GIS Console</a></li>
+            <li><a href="./docs/presentation/slides.html">Executive Slide Deck</a></li>
+            <li><a href="./data/shadow-monitor/latest.geojson">Raw GeoJSON Feed</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Governance &amp; Source</h4>
+          <ul>
+            <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/actions/workflows/scheduled-monitor.yml">Scheduled Monitor Runs</a></li>
+            <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/docs/operational-playbook.md">Operational Playbook</a></li>
+            <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/CREDITS.md">CREDITS.md (Data Licenses)</a></li>
+            <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/PRIVACY.md">PRIVACY.md</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      /* ---------------------------------------------------------------
+       * 1. Constants & Safe Helpers (NO innerHTML with feed-derived data)
+       * ------------------------------------------------------------- */
+      var FEED_GEOJSON_URL = "./data/shadow-monitor/latest.geojson";
+      var FEED_SUMMARY_URL = "./data/shadow-monitor/latest-summary.json";
+
+      var ALERT_COLORS = {
+        red: "#ef4444",
+        orange: "#f97316",
+        yellow: "#eab308",
+        green: "#10b981"
+      };
+      var ALERT_RADIUS = { red: 18, orange: 15, yellow: 12, green: 9 };
+
+      // Simplified continent + major island chains [lon, lat] for offline vector fallback
+      var LANDMASSES = [
+        [[-168,66],[-140,70],[-125,70],[-95,68],[-80,62],[-65,58],[-55,50],[-66,44],[-75,35],[-81,25],[-84,30],[-97,26],[-96,19],[-87,21],[-83,10],[-78,8],[-83,9],[-92,15],[-105,20],[-114,31],[-122,37],[-125,49],[-135,58],[-150,61],[-162,55],[-168,66]],
+        [[-78,8],[-72,11],[-60,8],[-50,1],[-35,-6],[-39,-15],[-41,-22],[-48,-27],[-53,-34],[-65,-42],[-67,-55],[-74,-52],[-73,-40],[-71,-18],[-81,-5],[-78,8]],
+        [[-10,36],[0,43],[10,44],[19,40],[24,38],[28,41],[30,46],[40,46],[42,56],[30,60],[22,64],[14,68],[28,70],[10,63],[5,52],[-5,48],[-10,36]],
+        [[-17,15],[-6,35],[11,37],[25,31],[32,31],[40,16],[43,12],[51,11],[41,-1],[35,-20],[28,-33],[18,-34],[14,-22],[12,-6],[9,4],[-8,5],[-17,15]],
+        [[28,41],[36,37],[48,30],[58,24],[68,24],[72,22],[77,8],[81,16],[88,22],[97,16],[101,3],[105,10],[109,21],[121,31],[122,39],[129,36],[134,44],[141,54],[158,56],[172,64],[160,68],[130,72],[100,72],[70,70],[50,66],[42,56],[28,41]],
+        [[114,-22],[122,-18],[131,-12],[142,-11],[153,-26],[149,-37],[138,-35],[128,-32],[115,-34],[114,-22]],
+        [[130,31],[136,34],[140,36],[141,41],[145,44],[140,43],[137,37],[131,34],[130,31]],
+        [[120,18],[122,14],[126,10],[124,6],[122,8],[120,14],[120,18]],
+        [[95,5],[100,1],[105,-6],[103,-6],[98,0],[95,5]],
+        [[106,-6],[115,-8],[114,-9],[106,-7],[106,-6]],
+        [[115,4],[119,2],[117,-3],[110,-3],[110,1],[115,4]],
+        [[141,-2],[150,-10],[146,-10],[135,-4],[141,-2]],
+        [[167,-46],[172,-41],[178,-37],[174,-35],[172,-40],[167,-46]],
+        [[44,-13],[50,-15],[47,-25],[44,-24],[44,-13]],
+        [[79,9],[82,7],[80,6],[79,9]],
+        [[120,25],[122,25],[121,22],[120,23],[120,25]],
+        [[-5,50],[1,51],[-1,58],[-6,57],[-5,50]],
+        [[-24,64],[-14,66],[-16,63],[-24,64]],
+        [[-79,22],[-74,20],[-84,22],[-79,22]],
+        [[-46,60],[-20,70],[-35,82],[-55,78],[-52,64],[-46,60]]
+      ];
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function clearNode(node) {
+        while (node && node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function safeExternalUrl(raw) {
+        if (!raw || typeof raw !== "string") return null;
+        try {
+          var u = new URL(raw);
+          if (u.protocol === "https:" || u.protocol === "http:") return u.toString();
+          return null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function formatUtcShort(iso) {
+        if (!iso) return "Unavailable";
+        var ms = Date.parse(iso);
+        if (!Number.isFinite(ms)) return "Unavailable";
+        var d = new Date(ms);
+        return d.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+      }
+
+      function formatNumberOrNull(val, suffix) {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) {
+          return { text: "Unavailable", isNull: true };
+        }
+        return { text: Number(val).toLocaleString() + (suffix || ""), isNull: false };
+      }
+
+      function formatUsdOrNull(val) {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) {
+          return { text: "Unavailable", isNull: true };
+        }
+        return { text: "$" + Number(val).toLocaleString(), isNull: false };
+      }
+
+      function makeDemoDataset() {
+        var now = Date.now();
+        function agoHours(h) { return new Date(now - h * 3600000).toISOString(); }
+        function circlePoly(lon, lat, rDeg) {
+          var pts = [];
+          for (var i = 0; i <= 24; i++) {
+            var a = (Math.PI * 2 * i) / 24;
+            pts.push([
+              Number((lon + rDeg * Math.cos(a) / Math.max(0.25, Math.cos((lat * Math.PI) / 180))).toFixed(3)),
+              Number((lat + rDeg * Math.sin(a)).toFixed(3))
+            ]);
+          }
+          return { type: "Polygon", coordinates: [pts] };
+        }
+        return {
+          summary: {
+            status: "demo",
+            coverageStatus: "demo_preview",
+            coverageNote: "Illustrative demo preview dataset showing how Active (<=72h), Recent (3-7d), escalated, and Green ledger-only events render on the map.",
+            completedAt: new Date(now - 24 * 60000).toISOString(),
+            runId: "demo-preview-001",
+            commitSha: "demo-local",
+            scopeId: "global",
+            staleAfterHours: 6,
+            windowDays: 7,
+            activeWindowHours: 72,
+            snapshotHash: "sha256:demo-preview-not-live",
+            feedHealth: {
+              usgs: { status: "healthy", eventsReturned: 3, eventsFetched: 12, freshnessStatus: "fresh", lastSourceIssuedAt: agoHours(1) },
+              gdacs: { status: "healthy", eventsReturned: 2, eventsFetched: 8, freshnessStatus: "fresh", lastSourceIssuedAt: agoHours(2) },
+              openmeteo: { status: "healthy", eventsReturned: 1, eventsFetched: 4, freshnessStatus: "fresh", lastSourceIssuedAt: agoHours(0.5) }
+            }
+          },
+          geojson: {
+            type: "FeatureCollection",
+            features: [
+              {
+                type: "Feature",
+                id: "demo_eq_sulawesi",
+                geometry: { type: "Point", coordinates: [119.87, -0.90] },
+                properties: {
+                  id: "demo_eq_sulawesi",
+                  eventKey: "demo_eq_sulawesi",
+                  title: "M 6.8 — Central Sulawesi, Indonesia (DEMO)",
+                  region: "Central Sulawesi, Indonesia",
+                  country: "Indonesia",
+                  hazardType: "earthquake",
+                  alertLevel: "red",
+                  reportMode: "full_emergency",
+                  reportSuppressed: false,
+                  source: "usgs-demo",
+                  magnitude: 6.8,
+                  magType: "mww",
+                  depthKm: 12,
+                  mmi: 7.4,
+                  tsunamiAlert: 1,
+                  intensity: 0.34,
+                  intensityUnit: "g",
+                  eventTime: agoHours(6),
+                  firstSeenAt: agoHours(6),
+                  lastSeenAt: agoHours(1),
+                  windowBucket: "active_72h",
+                  previousAlertLevel: "orange",
+                  escalated: true,
+                  hip: { status: "resolved_exact", code: "GH0001", exactMatch: true, name: "Earthquake", clusterName: "Seismogenic", requiresHumanConfirmation: false },
+                  severity: { phase: 4, label: "Extreme", score: 6.8, dataConfidence: "medium", hazardOnlyBlocked: false },
+                  exposureCoverage: { status: "covered", evaluatedAssets: 24, note: "Illustrative demonstration coverage only." },
+                  metrics: { exposedPopulation: 48200, hdxExposedPopulation: 48200, exposedAssets: 11, osmInterimFacilities: 11, estimatedDisplaced: 9400, estimatedDirectLossUsd: 18500000 },
+                  footprintGeometry: circlePoly(119.87, -0.90, 1.35),
+                  upstreamUrl: "https://earthquake.usgs.gov/",
+                  caveatSummary: "DEMO PREVIEW ONLY — synthetic illustrative event.",
+                  limitations: ["Illustrative demo dataset — not live monitoring output."],
+                  governance: { readOnly: true, approvalStatus: "draft", reportingEligibility: "screening_only", verificationStatus: "unverified" }
+                }
+              },
+              {
+                type: "Feature",
+                id: "demo_tc_vanuatu",
+                geometry: { type: "Point", coordinates: [168.32, -17.73] },
+                properties: {
+                  id: "demo_tc_vanuatu",
+                  eventKey: "demo_tc_vanuatu",
+                  title: "Tropical Cyclone PAM-II — Vanuatu (DEMO)",
+                  region: "Port Vila, Vanuatu",
+                  country: "Vanuatu",
+                  hazardType: "cyclone",
+                  alertLevel: "orange",
+                  reportMode: "full_emergency",
+                  reportSuppressed: false,
+                  source: "gdacs-demo",
+                  magnitude: null,
+                  depthKm: null,
+                  mmi: null,
+                  tsunamiAlert: null,
+                  intensity: 178,
+                  intensityUnit: "km/h",
+                  eventTime: agoHours(19),
+                  firstSeenAt: agoHours(21),
+                  lastSeenAt: agoHours(2),
+                  windowBucket: "active_72h",
+                  previousAlertLevel: null,
+                  escalated: false,
+                  hip: { status: "candidates_require_review", code: "MH0309", exactMatch: false, name: "Tropical Cyclone", clusterName: "Wind-related", requiresHumanConfirmation: true },
+                  severity: { phase: 3, label: "Severe", score: 5.2, dataConfidence: "low", hazardOnlyBlocked: false },
+                  exposureCoverage: { status: "outside_exposure_coverage", evaluatedAssets: 5, note: "Configured exposure layer does not cover this region; reported impact is unknown rather than zero (R-02)." },
+                  metrics: { exposedPopulation: null, hdxExposedPopulation: null, exposedAssets: null, osmInterimFacilities: null, estimatedDisplaced: null, estimatedDirectLossUsd: null },
+                  footprintGeometry: circlePoly(168.32, -17.73, 1.8),
+                  upstreamUrl: "https://www.gdacs.org/",
+                  caveatSummary: "DEMO PREVIEW ONLY — unknown exposure preserved as null.",
+                  limitations: ["Configured exposure layer does not cover this region; reported impact is unknown rather than zero (R-02)."],
+                  governance: { readOnly: true, approvalStatus: "draft", reportingEligibility: "screening_only", verificationStatus: "unverified" }
+                }
+              },
+              {
+                type: "Feature",
+                id: "demo_fl_hatyai",
+                geometry: { type: "Point", coordinates: [100.47, 7.01] },
+                properties: {
+                  id: "demo_fl_hatyai",
+                  eventKey: "demo_fl_hatyai",
+                  title: "Hat Yai Basin Flood Advisory — Thailand (DEMO)",
+                  region: "Songkhla, Southern Thailand",
+                  country: "Thailand",
+                  hazardType: "flood",
+                  alertLevel: "yellow",
+                  reportMode: "advisory",
+                  reportSuppressed: false,
+                  source: "openmeteo-demo",
+                  intensity: 142,
+                  intensityUnit: "mm",
+                  eventTime: agoHours(34),
+                  firstSeenAt: agoHours(36),
+                  lastSeenAt: agoHours(3),
+                  windowBucket: "active_72h",
+                  previousAlertLevel: null,
+                  escalated: false,
+                  hip: { status: "resolved_exact", code: "MH0007", exactMatch: true, name: "Riverine Flood", clusterName: "Flood", requiresHumanConfirmation: false },
+                  severity: { phase: null, label: "Indeterminate", score: null, dataConfidence: "low", hazardOnlyBlocked: true },
+                  exposureCoverage: { status: "covered", evaluatedAssets: 5, note: "Rainfall total only — flood inundation depth unavailable." },
+                  metrics: { exposedPopulation: null, hdxExposedPopulation: 80400, exposedAssets: 5, osmInterimFacilities: 5, estimatedDisplaced: null, estimatedDirectLossUsd: null },
+                  footprintGeometry: circlePoly(100.47, 7.01, 0.75),
+                  upstreamUrl: "https://open-meteo.com/",
+                  caveatSummary: "Rainfall totals do not fabricate flood inundation depth (depthStatus: depth_unavailable).",
+                  limitations: ["depthStatus: depth_unavailable — rainfall total only."],
+                  governance: { readOnly: true, approvalStatus: "draft", reportingEligibility: "screening_only", verificationStatus: "unverified" }
+                }
+              },
+              {
+                type: "Feature",
+                id: "demo_eq_chile",
+                geometry: { type: "Point", coordinates: [-72.60, -35.43] },
+                properties: {
+                  id: "demo_eq_chile",
+                  eventKey: "demo_eq_chile",
+                  title: "M 5.7 — Maule Offshore, Chile (DEMO)",
+                  region: "Maule, Chile",
+                  country: "Chile",
+                  hazardType: "earthquake",
+                  alertLevel: "green",
+                  reportMode: "ledger_only",
+                  reportSuppressed: true,
+                  source: "usgs-demo",
+                  magnitude: 5.7,
+                  magType: "mww",
+                  depthKm: 34,
+                  mmi: 4.1,
+                  tsunamiAlert: 0,
+                  intensity: 0.04,
+                  intensityUnit: "g",
+                  eventTime: agoHours(110),
+                  firstSeenAt: agoHours(110),
+                  lastSeenAt: agoHours(80),
+                  windowBucket: "recent_7d",
+                  previousAlertLevel: null,
+                  escalated: false,
+                  hip: { status: "resolved_exact", code: "GH0001", exactMatch: true, name: "Earthquake", clusterName: "Seismogenic", requiresHumanConfirmation: false },
+                  severity: { phase: null, label: "Indeterminate", score: null, dataConfidence: "low", hazardOnlyBlocked: true },
+                  exposureCoverage: { status: "outside_exposure_coverage", evaluatedAssets: 5, note: "Outside exposure coverage (R-02)." },
+                  metrics: { exposedPopulation: null, hdxExposedPopulation: null, exposedAssets: null, osmInterimFacilities: null, estimatedDisplaced: null, estimatedDirectLossUsd: null },
+                  footprintGeometry: circlePoly(-72.60, -35.43, 0.8),
+                  upstreamUrl: "https://earthquake.usgs.gov/",
+                  caveatSummary: "Green ledger-only event retained inside the 7-day rolling display window.",
+                  limitations: ["Outside exposure coverage (R-02)."],
+                  governance: { readOnly: true, approvalStatus: "draft", reportingEligibility: "screening_only", verificationStatus: "unverified" }
+                }
+              }
+            ]
+          }
+        };
+      }
+
+      /* ---------------------------------------------------------------
+       * 2. Application State
+       * ------------------------------------------------------------- */
+      var state = {
+        mode: "live", // "live" | "demo"
+        liveGeojson: null,
+        liveSummary: null,
+        demoData: makeDemoDataset(),
+        windowFilter: "7d",
+        alertFilter: "all",
+        hazardFilter: "all",
+        searchQuery: "",
+        showBuffers: true,
+        selectedId: null,
+        renderer: "leaflet", // "leaflet" | "canvas"
+        tileErrors: 0,
+        tilesLoaded: 0
+      };
+
+      var mapPane = document.getElementById("mapPane");
+      var rendererBadge = document.getElementById("rendererBadge");
+      var inspectorDrawer = document.getElementById("inspectorDrawer");
+      var emptyOverlay = document.getElementById("emptyOverlay");
+      var canvasTooltip = document.getElementById("canvasTooltip");
+
+      var leafletMap = null;
+      var leafletBuffersLayer = null;
+      var leafletMarkersLayer = null;
+      var tileLayer = null;
+
+      /* Canvas Fallback State */
+      var fbCanvas = document.getElementById("fallbackCanvas");
+      var fbCtx = fbCanvas.getContext ? fbCanvas.getContext("2d") : null;
+      var fbZoom = 1.05;
+      var fbCenterLon = 18;
+      var fbCenterLat = 12;
+      var fbDragging = false;
+      var fbDragMoved = false;
+      var fbLastX = 0;
+      var fbLastY = 0;
+      var fbScreenPoints = [];
+      var fbHovered = null;
+
+      /* ---------------------------------------------------------------
+       * 3. Data Helpers & Filtering
+       * ------------------------------------------------------------- */
+      function activeDataset() {
+        if (state.mode === "demo") return state.demoData;
+        return {
+          geojson: state.liveGeojson || { type: "FeatureCollection", features: [] },
+          summary: state.liveSummary || null
+        };
+      }
+
+      function getFilteredFeatures() {
+        var ds = activeDataset();
+        var feats = Array.isArray(ds.geojson && ds.geojson.features) ? ds.geojson.features : [];
+        var q = state.searchQuery.trim().toLowerCase();
+        return feats.filter(function (f) {
+          var p = (f && f.properties) || {};
+          if (state.windowFilter === "active_72h" && p.windowBucket !== "active_72h") return false;
+          if (state.alertFilter !== "all" && p.alertLevel !== state.alertFilter) return false;
+          if (state.hazardFilter !== "all" && p.hazardType !== state.hazardFilter) return false;
+          if (q) {
+            var hay = [
+              p.title,
+              p.region,
+              p.country,
+              p.hazardType,
+              p.source,
+              p.hip && p.hip.code,
+              p.hip && p.hip.name
+            ].join(" ").toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+      }
+
+      /* ---------------------------------------------------------------
+       * 4. Freshness, Governance & Health Panels
+       * ------------------------------------------------------------- */
+      function renderStatusAndHealth() {
+        var ds = activeDataset();
+        var summary = ds.summary || {};
+        var pill = document.getElementById("freshnessPill");
+        var pillText = document.getElementById("freshnessText");
+        var staleBanner = document.getElementById("staleBanner");
+
+        pill.className = "gov-pill";
+        staleBanner.className = "stale-banner";
+        staleBanner.textContent = "";
+
+        if (state.mode === "demo") {
+          pill.classList.add("demo");
+          pillText.textContent = "DEMO PREVIEW · SYNTHETIC DATA";
+          staleBanner.textContent = "Viewing synthetic demo events for UI exploration. Switch back to Live Feed for scheduled shadow-monitor output.";
+          staleBanner.classList.add("visible");
+        } else if (!summary.completedAt) {
+          pill.classList.add("stale");
+          pillText.textContent = summary.coverageStatus === "awaiting_first_run" ? "AWAITING FIRST RUN" : "SNAPSHOT UNAVAILABLE";
+          if (summary.coverageNote) {
+            staleBanner.textContent = summary.coverageNote;
+            staleBanner.classList.add("visible");
+          }
+        } else {
+          var ageHours = (Date.now() - Date.parse(summary.completedAt)) / 3600000;
+          var staleLimit = Number(summary.staleAfterHours || 6);
+          if (ageHours > staleLimit) {
+            pill.classList.add("stale");
+            pillText.textContent = "STALE (" + Math.round(ageHours) + "h old) · " + formatUtcShort(summary.completedAt);
+            staleBanner.textContent =
+              "Notice: Last shadow monitor run completed " + Math.round(ageHours) +
+              "h ago (threshold " + staleLimit +
+              "h). GitHub Actions scheduled workflows can be delayed or automatically disabled after 60 days of repository inactivity.";
+            staleBanner.classList.add("visible");
+          } else {
+            pill.classList.add("fresh");
+            pillText.textContent = "UPDATED " + formatUtcShort(summary.completedAt);
+          }
+        }
+
+        // Feed Health cards
+        var healthGrid = document.getElementById("healthGrid");
+        clearNode(healthGrid);
+        var fhMap = summary.feedHealth || {};
+        var sources = Object.keys(fhMap);
+        if (sources.length === 0) {
+          var emptyCard = el("div", "health-card");
+          emptyCard.appendChild(el("div", "health-source", "NO SOURCE TELEMETRY YET"));
+          emptyCard.appendChild(el("div", "health-meta", "Feed health details appear after the first scheduled shadow-monitor cycle."));
+          healthGrid.appendChild(emptyCard);
+        } else {
+          sources.forEach(function (src) {
+            var fh = fhMap[src] || {};
+            var card = el("div", "health-card");
+            var head = el("div", "health-card-head");
+            head.appendChild(el("span", "health-source", src));
+            var stClass = fh.status === "healthy" ? "badge-green" : (fh.status === "failed" ? "badge-red" : "badge-yellow");
+            head.appendChild(el("span", "badge " + stClass, fh.status || "unknown"));
+            card.appendChild(head);
+
+            var meta = el("div", "health-meta");
+            meta.appendChild(el("div", "", "Freshness: " + (fh.freshnessStatus || "unknown")));
+            meta.appendChild(el("div", "", "Fetched: " + (fh.eventsFetched !== null && fh.eventsFetched !== undefined ? fh.eventsFetched : "Unavailable")));
+            meta.appendChild(el("div", "", "Returned: " + (fh.eventsReturned !== null && fh.eventsReturned !== undefined ? fh.eventsReturned : "Unavailable")));
+            meta.appendChild(el("div", "", "Source Issued: " + formatUtcShort(fh.lastSourceIssuedAt)));
+            card.appendChild(meta);
+            healthGrid.appendChild(card);
+          });
+        }
+
+        // Provenance strip
+        var provStrip = document.getElementById("provenanceStrip");
+        clearNode(provStrip);
+        var provItems = [
+          ["Run ID", summary.runId || "Unavailable"],
+          ["Commit SHA", summary.commitSha ? String(summary.commitSha).slice(0, 12) : "Unavailable"],
+          ["Coverage Status", summary.coverageStatus || "unknown"],
+          ["Snapshot Hash", summary.snapshotHash ? String(summary.snapshotHash).slice(0, 22) + "…" : "Unavailable"]
+        ];
+        provItems.forEach(function (pair) {
+          var box = el("div");
+          box.appendChild(el("div", "prov-k", pair[0]));
+          box.appendChild(el("div", "prov-v", pair[1]));
+          provStrip.appendChild(box);
+        });
+
+        var actionsLink = document.getElementById("actionsRunLink");
+        var safeRunUrl = safeExternalUrl(summary.actionsRunUrl);
+        if (actionsLink) {
+          actionsLink.href = safeRunUrl || "https://github.com/sindicatoesp/drr-agent-plugin/actions/workflows/scheduled-monitor.yml";
+          actionsLink.textContent = safeRunUrl ? "Open Latest Actions Run ↗" : "View Actions Run History ↗";
+        }
+      }
+
+      /* ---------------------------------------------------------------
+       * 5. Empty State, Inspector Drawer & Event Ledger
+       * ------------------------------------------------------------- */
+      function updateEmptyState(filtered) {
+        var ds = activeDataset();
+        var total = (ds.geojson && Array.isArray(ds.geojson.features)) ? ds.geojson.features.length : 0;
+        var summary = ds.summary || {};
+
+        if (filtered.length > 0) {
+          emptyOverlay.classList.remove("visible");
+          return;
+        }
+        emptyOverlay.classList.add("visible");
+        var eyebrow = document.getElementById("emptyEyebrow");
+        var title = document.getElementById("emptyTitle");
+        var desc = document.getElementById("emptyDesc");
+        var btn = document.getElementById("btnEmptyDemo");
+
+        if (total === 0 && state.mode === "live") {
+          eyebrow.textContent = (summary.coverageStatus || "no_matching_events").replace(/_/g, " ").toUpperCase();
+          title.textContent = summary.coverageStatus === "awaiting_first_run"
+            ? "Awaiting first shadow monitor snapshot"
+            : "No qualifying events in the 7-day window";
+          desc.textContent = summary.coverageNote ||
+            "No events met configured screening thresholds in the monitored window and sources; this indicates no matching feed events, not an absence of physical hazard risk.";
+          btn.style.display = "inline-flex";
+        } else {
+          eyebrow.textContent = "FILTERED RESULT";
+          title.textContent = "No events match active filters";
+          desc.textContent = "Adjust the time window (72h / 7d), alert level, hazard type, or search text to display available events.";
+          btn.style.display = "none";
+        }
+      }
+
+      function appendKpi(grid, label, obj) {
+        var box = el("div", "kpi-box");
+        box.appendChild(el("div", "kpi-k", label));
+        var v = el("div", "kpi-v" + (obj.isNull ? " null-val" : ""), obj.text);
+        box.appendChild(v);
+        grid.appendChild(box);
+      }
+
+      function openInspector(feature) {
+        if (!feature || !feature.properties) return;
+        var p = feature.properties;
+        state.selectedId = p.id || feature.id;
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", "#event=" + encodeURIComponent(state.selectedId));
+        }
+
+        var badges = document.getElementById("inspBadges");
+        clearNode(badges);
+        var lvl = p.alertLevel || "green";
+        badges.appendChild(el("span", "badge badge-" + lvl, lvl.toUpperCase()));
+        badges.appendChild(el("span", "badge " + (p.windowBucket === "active_72h" ? "badge-teal" : "badge-muted"),
+          p.windowBucket === "active_72h" ? "Active ≤72h" : "Recent 3–7d"));
+        if (p.escalated) {
+          badges.appendChild(el("span", "badge badge-signal",
+            "Escalated" + (p.previousAlertLevel ? " from " + p.previousAlertLevel.toUpperCase() : "")));
+        }
+        if (p.reportSuppressed) {
+          badges.appendChild(el("span", "badge badge-muted", "Ledger Only"));
+        }
+
+        document.getElementById("inspTitle").textContent = p.title || p.id;
+        document.getElementById("inspRegion").textContent = (p.region || "Unspecified region") + " · " + formatUtcShort(p.eventTime);
+
+        var body = document.getElementById("inspectorBody");
+        clearNode(body);
+
+        // Hazard & HIP Taxonomy
+        var secTax = el("div", "insp-section");
+        secTax.appendChild(el("div", "insp-label", "UNDRR/ISC HIP Classification & Source"));
+        var taxGrid = el("div", "kpi-grid");
+        var hipText = p.hip && p.hip.code
+          ? p.hip.code + (p.hip.name ? " · " + p.hip.name : "") + (p.hip.exactMatch ? "" : " (review)")
+          : "Unresolved";
+        appendKpi(taxGrid, "HIP Taxonomy", { text: hipText, isNull: !(p.hip && p.hip.code) });
+        appendKpi(taxGrid, "Source Feed", { text: p.source || "Unavailable", isNull: !p.source });
+        appendKpi(taxGrid, "Magnitude / Intensity", p.magnitude !== null && p.magnitude !== undefined
+          ? { text: "M " + p.magnitude + (p.magType ? " " + p.magType : ""), isNull: false }
+          : (p.intensity !== null && p.intensity !== undefined
+              ? { text: p.intensity + " " + (p.intensityUnit || ""), isNull: false }
+              : { text: "Unavailable", isNull: true }));
+        appendKpi(taxGrid, "Depth / MMI", {
+          text: (p.depthKm !== null && p.depthKm !== undefined ? p.depthKm + " km" : "Depth N/A") +
+            " · " + (p.mmi !== null && p.mmi !== undefined ? "MMI " + p.mmi : "MMI N/A"),
+          isNull: p.depthKm === null && p.mmi === null
+        });
+        secTax.appendChild(taxGrid);
+        body.appendChild(secTax);
+
+        // Rapid Humanitarian Severity (JIAF 1-5)
+        var secSev = el("div", "insp-section");
+        secSev.appendChild(el("div", "insp-label", "Humanitarian Severity Screening (JIAF 1–5)"));
+        var sev = p.severity || {};
+        var sevHead = el("div", "mono", sev.phase
+          ? "Phase " + sev.phase + " · " + (sev.label || "") + (sev.score !== null && sev.score !== undefined ? " (" + sev.score + "/10)" : "")
+          : "Indeterminate (multi-pillar evidence unavailable)");
+        secSev.appendChild(sevHead);
+        var bar = el("div", "severity-bar");
+        for (var i = 1; i <= 5; i++) {
+          bar.appendChild(el("div", "sev-seg" + (sev.phase && i <= sev.phase ? " on-" + sev.phase : "")));
+        }
+        secSev.appendChild(bar);
+        body.appendChild(secSev);
+
+        // Exposure & Sendai KPIs (strict unknown != 0)
+        var secExp = el("div", "insp-section");
+        secExp.appendChild(el("div", "insp-label", "Exposure & Sendai Screening (unknown ≠ 0)"));
+        var m = p.metrics || {};
+        var expGrid = el("div", "kpi-grid");
+        appendKpi(expGrid, "Exposed Population", formatNumberOrNull(m.exposedPopulation));
+        appendKpi(expGrid, "Exposed Assets", formatNumberOrNull(m.exposedAssets));
+        appendKpi(expGrid, "Est. Displaced (B-2..5)", formatNumberOrNull(m.estimatedDisplaced));
+        appendKpi(expGrid, "Est. Direct Loss (USD)", formatUsdOrNull(m.estimatedDirectLossUsd));
+        secExp.appendChild(expGrid);
+        if (p.exposureCoverage && p.exposureCoverage.note) {
+          var covNote = el("div", "insp-note", p.exposureCoverage.note);
+          covNote.style.marginTop = "8px";
+          secExp.appendChild(covNote);
+        }
+        body.appendChild(secExp);
+
+        // Provenance & Timestamps
+        var secProv = el("div", "insp-section");
+        secProv.appendChild(el("div", "insp-label", "Tracking & Governance"));
+        var provGrid = el("div", "kpi-grid");
+        appendKpi(provGrid, "First Seen", { text: formatUtcShort(p.firstSeenAt), isNull: !p.firstSeenAt });
+        appendKpi(provGrid, "Last Seen", { text: formatUtcShort(p.lastSeenAt), isNull: !p.lastSeenAt });
+        appendKpi(provGrid, "Approval Status", { text: (p.governance && p.governance.approvalStatus || "draft").toUpperCase(), isNull: false });
+        appendKpi(provGrid, "Eligibility", { text: (p.governance && p.governance.reportingEligibility) || "screening_only", isNull: false });
+        secProv.appendChild(provGrid);
+
+        if (Array.isArray(p.limitations) && p.limitations.length > 0) {
+          var ul = el("ul", "insp-list");
+          ul.style.marginTop = "8px";
+          p.limitations.forEach(function (lim) { ul.appendChild(el("li", "", lim)); });
+          secProv.appendChild(ul);
+        }
+        body.appendChild(secProv);
+
+        // External Links
+        var secLinks = el("div", "insp-section");
+        var linksWrap = el("div", "insp-links");
+        var safeUpstream = safeExternalUrl(p.upstreamUrl);
+        if (safeUpstream) {
+          var upA = el("a", "btn btn-outline btn-sm", "Upstream Event Source ↗");
+          upA.href = safeUpstream;
+          upA.target = "_blank";
+          upA.rel = "noopener noreferrer";
+          linksWrap.appendChild(upA);
+        }
+        var ds = activeDataset();
+        var runUrl = safeExternalUrl(ds.summary && ds.summary.actionsRunUrl);
+        if (runUrl) {
+          var runA = el("a", "btn btn-ghost btn-sm", "Raw CAP/SitRep Artifact ↗");
+          runA.href = runUrl;
+          runA.target = "_blank";
+          runA.rel = "noopener noreferrer";
+          linksWrap.appendChild(runA);
+        }
+        secLinks.appendChild(linksWrap);
+        body.appendChild(secLinks);
+
+        inspectorDrawer.classList.add("open");
+        if (leafletMap) {
+          setTimeout(function () { leafletMap.invalidateSize(); }, 300);
+        }
+        renderLedger(getFilteredFeatures());
+      }
+
+      function closeInspector() {
+        inspectorDrawer.classList.remove("open");
+        state.selectedId = null;
+        if (leafletMap) {
+          setTimeout(function () { leafletMap.invalidateSize(); }, 300);
+        }
+        renderLedger(getFilteredFeatures());
+      }
+
+      function renderLedger(features) {
+        var body = document.getElementById("ledgerBody");
+        clearNode(body);
+        if (features.length === 0) {
+          var tr = el("tr");
+          var td = el("td", "muted", "No events match the current filter criteria.");
+          td.colSpan = 7;
+          td.style.textAlign = "center";
+          td.style.padding = "28px";
+          tr.appendChild(td);
+          body.appendChild(tr);
+          return;
+        }
+        features.forEach(function (f) {
+          var p = f.properties || {};
+          var tr = el("tr", p.id === state.selectedId ? "selected" : "");
+          var tdAlert = el("td");
+          tdAlert.appendChild(el("span", "badge badge-" + (p.alertLevel || "green"), (p.alertLevel || "green").toUpperCase()));
+          if (p.escalated) {
+            var esc = el("span", "badge badge-signal", "↑");
+            esc.style.marginLeft = "4px";
+            tdAlert.appendChild(esc);
+          }
+          tr.appendChild(tdAlert);
+
+          var tdWin = el("td");
+          tdWin.appendChild(el("span", "badge " + (p.windowBucket === "active_72h" ? "badge-teal" : "badge-muted"),
+            p.windowBucket === "active_72h" ? "≤72h" : "3–7d"));
+          tr.appendChild(tdWin);
+
+          var tdEv = el("td");
+          var titleDiv = el("div", "", p.title || p.id);
+          titleDiv.style.fontWeight = "600";
+          tdEv.appendChild(titleDiv);
+          tdEv.appendChild(el("div", "mono muted", p.region || "Unspecified"));
+          tr.appendChild(tdEv);
+
+          var tdHip = el("td", "mono", (p.hazardType || "other").toUpperCase() + (p.hip && p.hip.code ? " · " + p.hip.code : ""));
+          tr.appendChild(tdHip);
+
+          var intStr = p.magnitude !== null && p.magnitude !== undefined
+            ? "M " + p.magnitude
+            : (p.intensity !== null && p.intensity !== undefined ? p.intensity + " " + (p.intensityUnit || "") : "Unavailable");
+          tr.appendChild(el("td", "mono", intStr));
+
+          var cov = p.exposureCoverage && p.exposureCoverage.status ? p.exposureCoverage.status.replace(/_/g, " ") : "unknown";
+          tr.appendChild(el("td", "mono muted", cov));
+          tr.appendChild(el("td", "mono muted", formatUtcShort(p.eventTime)));
+
+          tr.addEventListener("click", function () {
+            focusFeatureOnMap(f);
+            openInspector(f);
+            document.getElementById("observatory").scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+          body.appendChild(tr);
+        });
+      }
+
+      /* ---------------------------------------------------------------
+       * 6. Map Rendering: Leaflet Esri Dark Gray Canvas + Offline Canvas
+       * ------------------------------------------------------------- */
+      function initLeafletIfAvailable() {
+        if (typeof window.L === "undefined") {
+          switchToOfflineCanvas("OFFLINE VECTOR FALLBACK (Leaflet unavailable)");
+          return false;
+        }
+        try {
+          leafletMap = window.L.map("leafletMap", {
+            center: [16, 18],
+            zoom: 2,
+            minZoom: 2,
+            maxZoom: 12,
+            worldCopyJump: true,
+            zoomControl: false
+          });
+          window.L.control.zoom({ position: "bottomright" }).addTo(leafletMap);
+
+          tileLayer = window.L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 16,
+            attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
+          });
+          tileLayer.on("tileload", function () {
+            state.tilesLoaded++;
+            if (state.renderer === "leaflet") {
+              rendererBadge.textContent = "LEAFLET · ESRI DARK GRAY CANVAS";
+            }
+          });
+          tileLayer.on("tileerror", function () {
+            state.tileErrors++;
+            if (state.tilesLoaded === 0 && state.tileErrors >= 4 && state.renderer === "leaflet") {
+              switchToOfflineCanvas("OFFLINE VECTOR FALLBACK (tiles unreachable)");
+            }
+          });
+          tileLayer.addTo(leafletMap);
+
+          window.L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 16,
+            pane: "overlayPane",
+            opacity: 0.9
+          }).addTo(leafletMap);
+
+          leafletBuffersLayer = window.L.layerGroup().addTo(leafletMap);
+          leafletMarkersLayer = window.L.layerGroup().addTo(leafletMap);
+          state.renderer = "leaflet";
+          mapPane.classList.remove("offline-mode");
+          rendererBadge.textContent = "LEAFLET · ESRI DARK GRAY CANVAS";
+
+          // Auto-fallback if zero tiles load within 5 seconds
+          setTimeout(function () {
+            if (state.renderer === "leaflet" && state.tilesLoaded === 0 && state.tileErrors > 0) {
+              switchToOfflineCanvas("OFFLINE VECTOR FALLBACK");
+            }
+          }, 5000);
+          return true;
+        } catch (_) {
+          switchToOfflineCanvas("OFFLINE VECTOR FALLBACK");
+          return false;
+        }
+      }
+
+      function switchToOfflineCanvas(label) {
+        state.renderer = "canvas";
+        mapPane.classList.add("offline-mode");
+        rendererBadge.textContent = label || "OFFLINE VECTOR MODE";
+        resizeFallbackCanvas();
+        drawFallbackCanvas(getFilteredFeatures());
+      }
+
+      function renderLeafletFeatures(features) {
+        if (!leafletMap || !leafletBuffersLayer || !leafletMarkersLayer) return;
+        leafletBuffersLayer.clearLayers();
+        leafletMarkersLayer.clearLayers();
+
+        features.forEach(function (f) {
+          var p = f.properties || {};
+          var coords = f.geometry && f.geometry.coordinates;
+          if (!Array.isArray(coords) || coords.length < 2) return;
+          var lon = Number(coords[0]);
+          var lat = Number(coords[1]);
+          var lvl = p.alertLevel || "green";
+          var color = ALERT_COLORS[lvl] || ALERT_COLORS.green;
+          var size = ALERT_RADIUS[lvl] || 10;
+          var isActive = p.windowBucket === "active_72h";
+
+          if (state.showBuffers && p.footprintGeometry) {
+            try {
+              window.L.geoJSON(p.footprintGeometry, {
+                style: {
+                  color: color,
+                  weight: isActive ? 1.5 : 1,
+                  opacity: isActive ? 0.55 : 0.3,
+                  fillColor: color,
+                  fillOpacity: isActive ? 0.14 : 0.06
+                },
+                interactive: false
+              }).addTo(leafletBuffersLayer);
+            } catch (_) {}
+          }
+
+          var wrapDiv = el("div", "drr-marker-wrap" + (isActive ? " active" : " recent") + (p.id === state.selectedId ? " selected" : ""));
+          wrapDiv.style.width = (size + 8) + "px";
+          wrapDiv.style.height = (size + 8) + "px";
+          wrapDiv.style.color = color;
+          if (isActive) {
+            wrapDiv.appendChild(el("div", "drr-marker-pulse"));
+          }
+          var core = el("div", "drr-marker-core");
+          core.style.width = size + "px";
+          core.style.height = size + "px";
+          core.style.background = color;
+          wrapDiv.appendChild(core);
+
+          var icon = window.L.divIcon({
+            html: wrapDiv,
+            className: "",
+            iconSize: [size + 8, size + 8],
+            iconAnchor: [(size + 8) / 2, (size + 8) / 2]
+          });
+          var marker = window.L.marker([lat, lon], { icon: icon });
+          // Safe DOM tooltip node (never string HTML)
+          var tipNode = el("div");
+          tipNode.appendChild(el("strong", "", p.title || p.id));
+          tipNode.appendChild(el("div", "", lvl.toUpperCase() + " · " + (isActive ? "Active ≤72h" : "Recent 3–7d")));
+          marker.bindTooltip(tipNode, { direction: "top", offset: [0, -8] });
+          marker.on("click", function () {
+            openInspector(f);
+          });
+          marker.addTo(leafletMarkersLayer);
+        });
+      }
+
+      function focusFeatureOnMap(feature) {
+        var coords = feature && feature.geometry && feature.geometry.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) return;
+        var lon = Number(coords[0]);
+        var lat = Number(coords[1]);
+        if (state.renderer === "leaflet" && leafletMap) {
+          leafletMap.setView([lat, lon], Math.max(leafletMap.getZoom(), 5), { animate: true });
+        } else {
+          fbCenterLon = lon;
+          fbCenterLat = lat;
+          fbZoom = Math.max(fbZoom, 2.6);
+          drawFallbackCanvas(getFilteredFeatures());
+        }
+      }
+
+      function fitAllFeatures(features) {
+        if (!features || features.length === 0) {
+          if (state.renderer === "leaflet" && leafletMap) leafletMap.setView([16, 18], 2);
+          else { fbCenterLon = 18; fbCenterLat = 12; fbZoom = 1.05; drawFallbackCanvas(features); }
+          return;
+        }
+        if (state.renderer === "leaflet" && leafletMap) {
+          var latlngs = features.map(function (f) {
+            return [Number(f.geometry.coordinates[1]), Number(f.geometry.coordinates[0])];
+          });
+          if (latlngs.length === 1) leafletMap.setView(latlngs[0], 5);
+          else leafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: [55, 55], maxZoom: 6 });
+        } else {
+          fbCenterLon = 18;
+          fbCenterLat = 12;
+          fbZoom = 1.05;
+          drawFallbackCanvas(features);
+        }
+      }
+
+      /* ---------------------------------------------------------------
+       * 7. Offline Equirectangular Pan/Zoom Vector Map (<canvas>)
+       * ------------------------------------------------------------- */
+      function resizeFallbackCanvas() {
+        if (!fbCanvas) return;
+        var rect = mapPane.getBoundingClientRect();
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        fbCanvas.width = Math.max(320, Math.round(rect.width * dpr));
+        fbCanvas.height = Math.max(260, Math.round(rect.height * dpr));
+      }
+
+      function fbProject(lon, lat, w, h) {
+        var scale = (Math.min(w, h * 1.9) / 360) * fbZoom * 1.08;
+        var x = w / 2 + (lon - fbCenterLon) * scale;
+        var y = h / 2 - (lat - fbCenterLat) * scale;
+        return { x: x, y: y };
+      }
+
+      function drawFallbackCanvas(features) {
+        if (!fbCtx || state.renderer !== "canvas") return;
+        var w = fbCanvas.width;
+        var h = fbCanvas.height;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        fbCtx.clearRect(0, 0, w, h);
+
+        // Ocean gradient
+        var grad = fbCtx.createRadialGradient(w * 0.5, h * 0.45, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+        grad.addColorStop(0, "#0c2236");
+        grad.addColorStop(1, "#071522");
+        fbCtx.fillStyle = grad;
+        fbCtx.fillRect(0, 0, w, h);
+
+        // Graticule
+        fbCtx.strokeStyle = "rgba(148, 179, 206, 0.11)";
+        fbCtx.lineWidth = 0.9 * dpr;
+        for (var latG = -60; latG <= 60; latG += 30) {
+          var p1 = fbProject(-180, latG, w, h);
+          var p2 = fbProject(180, latG, w, h);
+          fbCtx.beginPath();
+          fbCtx.moveTo(p1.x, p1.y);
+          fbCtx.lineTo(p2.x, p2.y);
+          fbCtx.stroke();
+        }
+        for (var lonG = -180; lonG <= 180; lonG += 30) {
+          var p3 = fbProject(lonG, -80, w, h);
+          var p4 = fbProject(lonG, 80, w, h);
+          fbCtx.beginPath();
+          fbCtx.moveTo(p3.x, p3.y);
+          fbCtx.lineTo(p4.x, p4.y);
+          fbCtx.stroke();
+        }
+
+        // Landmasses
+        fbCtx.fillStyle = "rgba(18, 44, 68, 0.85)";
+        fbCtx.strokeStyle = "rgba(94, 234, 212, 0.28)";
+        fbCtx.lineWidth = 1.1 * dpr;
+        LANDMASSES.forEach(function (poly) {
+          fbCtx.beginPath();
+          poly.forEach(function (pt, idx) {
+            var p = fbProject(pt[0], pt[1], w, h);
+            if (idx === 0) fbCtx.moveTo(p.x, p.y);
+            else fbCtx.lineTo(p.x, p.y);
+          });
+          fbCtx.closePath();
+          fbCtx.fill();
+          fbCtx.stroke();
+        });
+
+        // Geodesic footprints
+        if (state.showBuffers) {
+          features.forEach(function (f) {
+            var p = f.properties || {};
+            var fg = p.footprintGeometry;
+            if (!fg || !fg.coordinates) return;
+            var color = ALERT_COLORS[p.alertLevel] || ALERT_COLORS.green;
+            var polys = fg.type === "Polygon" ? [fg.coordinates] : (fg.type === "MultiPolygon" ? fg.coordinates : []);
+            polys.forEach(function (rings) {
+              if (!rings[0]) return;
+              fbCtx.beginPath();
+              rings[0].forEach(function (pt, idx) {
+                var sp = fbProject(pt[0], pt[1], w, h);
+                if (idx === 0) fbCtx.moveTo(sp.x, sp.y);
+                else fbCtx.lineTo(sp.x, sp.y);
+              });
+              fbCtx.closePath();
+              fbCtx.fillStyle = color;
+              fbCtx.globalAlpha = p.windowBucket === "active_72h" ? 0.16 : 0.07;
+              fbCtx.fill();
+              fbCtx.globalAlpha = p.windowBucket === "active_72h" ? 0.55 : 0.28;
+              fbCtx.strokeStyle = color;
+              fbCtx.lineWidth = 1.2 * dpr;
+              fbCtx.stroke();
+              fbCtx.globalAlpha = 1;
+            });
+          });
+        }
+
+        // Event markers
+        fbScreenPoints = [];
+        features.forEach(function (f) {
+          var p = f.properties || {};
+          var coords = f.geometry && f.geometry.coordinates;
+          if (!Array.isArray(coords) || coords.length < 2) return;
+          var sp = fbProject(Number(coords[0]), Number(coords[1]), w, h);
+          var color = ALERT_COLORS[p.alertLevel] || ALERT_COLORS.green;
+          var r = ((ALERT_RADIUS[p.alertLevel] || 10) * 0.52) * dpr;
+          var isActive = p.windowBucket === "active_72h";
+          fbScreenPoints.push({ f: f, x: sp.x / dpr, y: sp.y / dpr, r: r / dpr });
+
+          fbCtx.globalAlpha = isActive ? 1 : 0.58;
+          if (isActive) {
+            fbCtx.beginPath();
+            fbCtx.arc(sp.x, sp.y, r * 1.9, 0, Math.PI * 2);
+            fbCtx.strokeStyle = color;
+            fbCtx.lineWidth = 1.4 * dpr;
+            fbCtx.globalAlpha = 0.42;
+            fbCtx.stroke();
+            fbCtx.globalAlpha = 1;
+          }
+          fbCtx.beginPath();
+          fbCtx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+          fbCtx.fillStyle = color;
+          fbCtx.fill();
+          fbCtx.lineWidth = (p.id === state.selectedId ? 2.6 : 1.5) * dpr;
+          fbCtx.strokeStyle = "#ffffff";
+          fbCtx.stroke();
+          fbCtx.globalAlpha = 1;
+        });
+      }
+
+      fbCanvas.addEventListener("pointerdown", function (e) {
+        fbDragging = true;
+        fbDragMoved = false;
+        fbLastX = e.clientX;
+        fbLastY = e.clientY;
+        fbCanvas.setPointerCapture(e.pointerId);
+      });
+      fbCanvas.addEventListener("pointermove", function (e) {
+        var rect = fbCanvas.getBoundingClientRect();
+        var mx = e.clientX - rect.left;
+        var my = e.clientY - rect.top;
+        if (fbDragging) {
+          var dx = e.clientX - fbLastX;
+          var dy = e.clientY - fbLastY;
+          if (Math.abs(dx) + Math.abs(dy) > 3) fbDragMoved = true;
+          var scale = (Math.min(rect.width, rect.height * 1.9) / 360) * fbZoom * 1.08;
+          fbCenterLon -= dx / scale;
+          fbCenterLat = Math.max(-72, Math.min(72, fbCenterLat + dy / scale));
+          fbLastX = e.clientX;
+          fbLastY = e.clientY;
+          drawFallbackCanvas(getFilteredFeatures());
+          return;
+        }
+        var found = null;
+        for (var i = fbScreenPoints.length - 1; i >= 0; i--) {
+          var sp = fbScreenPoints[i];
+          if (Math.hypot(mx - sp.x, my - sp.y) <= Math.max(12, sp.r + 6)) { found = sp; break; }
+        }
+        fbHovered = found;
+        if (found) {
+          var p = found.f.properties || {};
+          clearNode(canvasTooltip);
+          var code = el("div", "tt-code", (p.alertLevel || "green").toUpperCase() + " · " + (p.windowBucket === "active_72h" ? "≤72H" : "3–7D"));
+          code.style.color = ALERT_COLORS[p.alertLevel] || "#5eead4";
+          canvasTooltip.appendChild(code);
+          canvasTooltip.appendChild(el("div", "tt-title", p.title || p.id));
+          canvasTooltip.appendChild(el("div", "tt-meta", p.region || ""));
+          canvasTooltip.style.left = Math.min(rect.width - 250, Math.max(10, found.x + 14)) + "px";
+          canvasTooltip.style.top = Math.max(10, found.y - 16) + "px";
+          canvasTooltip.classList.add("visible");
+          fbCanvas.style.cursor = "pointer";
+        } else {
+          canvasTooltip.classList.remove("visible");
+          fbCanvas.style.cursor = "grab";
+        }
+      });
+      fbCanvas.addEventListener("pointerup", function () {
+        if (!fbDragMoved && fbHovered) {
+          openInspector(fbHovered.f);
+        }
+        fbDragging = false;
+      });
+      fbCanvas.addEventListener("wheel", function (e) {
+        e.preventDefault();
+        fbZoom = Math.max(0.85, Math.min(8, fbZoom * (e.deltaY < 0 ? 1.18 : 0.85)));
+        drawFallbackCanvas(getFilteredFeatures());
+      }, { passive: false });
+      window.addEventListener("resize", function () {
+        if (state.renderer === "canvas") {
+          resizeFallbackCanvas();
+          drawFallbackCanvas(getFilteredFeatures());
+        } else if (leafletMap) {
+          leafletMap.invalidateSize();
+        }
+      });
+
+      /* ---------------------------------------------------------------
+       * 8. Render Orchestration & Event Wiring
+       * ------------------------------------------------------------- */
+      function renderAll(shouldFit) {
+        var filtered = getFilteredFeatures();
+        var ds = activeDataset();
+        var total = (ds.geojson && Array.isArray(ds.geojson.features)) ? ds.geojson.features.length : 0;
+        document.getElementById("countReadout").textContent = "Showing " + filtered.length + " of " + total + " events";
+
+        renderStatusAndHealth();
+        updateEmptyState(filtered);
+        if (state.renderer === "leaflet") {
+          renderLeafletFeatures(filtered);
+        } else {
+          drawFallbackCanvas(filtered);
+        }
+        if (shouldFit) fitAllFeatures(filtered);
+        renderLedger(filtered);
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        document.getElementById("btnLiveMode").classList.toggle("active", mode === "live");
+        document.getElementById("btnDemoMode").classList.toggle("active", mode === "demo");
+        closeInspector();
+        renderAll(true);
+      }
+
+      document.getElementById("btnLiveMode").addEventListener("click", function () { setMode("live"); });
+      document.getElementById("btnDemoMode").addEventListener("click", function () { setMode("demo"); });
+      document.getElementById("btnEmptyDemo").addEventListener("click", function () { setMode("demo"); });
+      document.getElementById("btnCloseInspector").addEventListener("click", closeInspector);
+      document.getElementById("btnFitAll").addEventListener("click", function () { fitAllFeatures(getFilteredFeatures()); });
+      document.getElementById("btnToggleBuffers").addEventListener("click", function () {
+        state.showBuffers = !state.showBuffers;
+        this.classList.toggle("active", state.showBuffers);
+        this.textContent = "Footprint Buffers: " + (state.showBuffers ? "ON" : "OFF");
+        renderAll(false);
+      });
+      document.getElementById("btnToggleRenderer").addEventListener("click", function () {
+        if (state.renderer === "leaflet") {
+          switchToOfflineCanvas("OFFLINE VECTOR MODE (manual)");
+        } else if (leafletMap) {
+          state.renderer = "leaflet";
+          mapPane.classList.remove("offline-mode");
+          rendererBadge.textContent = "LEAFLET · ESRI DARK GRAY CANVAS";
+          leafletMap.invalidateSize();
+          renderAll(false);
+        } else {
+          initLeafletIfAvailable();
+          renderAll(false);
+        }
+      });
+
+      document.querySelectorAll("[data-window]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll("[data-window]").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          state.windowFilter = btn.getAttribute("data-window");
+          renderAll(false);
+        });
+      });
+      document.querySelectorAll("[data-alert]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll("[data-alert]").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          state.alertFilter = btn.getAttribute("data-alert");
+          renderAll(false);
+        });
+      });
+      document.querySelectorAll("[data-hazard]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll("[data-hazard]").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          state.hazardFilter = btn.getAttribute("data-hazard");
+          renderAll(false);
+        });
+      });
+      document.getElementById("searchInput").addEventListener("input", function (e) {
+        state.searchQuery = e.target.value || "";
+        renderAll(false);
+      });
+
+      var nav = document.getElementById("siteNav");
+      window.addEventListener("scroll", function () {
+        if (nav) nav.classList.toggle("scrolled", window.scrollY > 14);
+      }, { passive: true });
+
+      function applyDeepLinkHash() {
+        var m = window.location.hash.match(/^#event=(.+)$/);
+        if (!m) return;
+        var targetId = decodeURIComponent(m[1]);
+        var feats = getFilteredFeatures();
+        var match = feats.find(function (f) { return (f.properties && f.properties.id) === targetId || f.id === targetId; });
+        if (match) {
+          focusFeatureOnMap(match);
+          openInspector(match);
+        }
+      }
+
+      /* ---------------------------------------------------------------
+       * 9. Boot Sequence
+       * ------------------------------------------------------------- */
+      initLeafletIfAvailable();
+      Promise.all([
+        fetch(FEED_GEOJSON_URL, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+        fetch(FEED_SUMMARY_URL, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      ]).then(function (res) {
+        state.liveGeojson = res[0] || { type: "FeatureCollection", features: [] };
+        state.liveSummary = res[1] || {
+          coverageStatus: "awaiting_first_run",
+          coverageNote: "Could not load ./data/shadow-monitor/latest-summary.json locally. Run `npm run shadow:build` after a monitor cycle, or preview the demo dataset."
+        };
+        renderAll(true);
+        applyDeepLinkHash();
+      });
+    })();
+  </script>
+</body>
+</html>

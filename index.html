@@ -9,6 +9,7 @@
   <meta property="og:description" content="40 MCP tools, 40 CLI commands, 19 domain skills, 0 external npm dependencies. Built for EOCs, humanitarian analysts, and UNDRR DELTA Resilience." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://sindicatoesp.github.io/drr-agent-plugin/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c2236'/%3E%3Ctext x='16' y='21' font-family='monospace' font-size='11' font-weight='700' fill='%23f7f5f0' text-anchor='middle'%3EDRR%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -271,6 +272,35 @@
     .hero-meta strong {
       color: var(--ink);
       font-weight: 600;
+    }
+    .shadow-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      margin-bottom: 18px;
+      border-radius: 999px;
+      background: var(--paper-elevated);
+      border: 1px solid var(--hairline-strong);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      transition: border-color 0.2s ease, transform 0.2s var(--ease-out), color 0.2s ease;
+    }
+    .shadow-status-pill:hover {
+      border-color: var(--teal);
+      color: var(--ink);
+      transform: translateY(-1px);
+    }
+    .shadow-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      flex-shrink: 0;
+    }
+    .shadow-status-pill.stale .shadow-status-dot {
+      background: var(--amber);
     }
 
     /* Interactive Globe Observatory Stage */
@@ -766,7 +796,7 @@
     /* Interactive Demos & Live Artifacts Row */
     .demos-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 20px;
     }
     .demo-card {
@@ -895,6 +925,7 @@
         <a href="#capabilities">Capabilities</a>
         <a href="#tools">40 MCP Tools</a>
         <a href="#quickstart">Quick Start</a>
+        <a href="./shadow-monitor.html">Live Monitor</a>
         <a href="#demos">Live Demos</a>
       </nav>
       <div class="nav-actions">
@@ -914,9 +945,14 @@
           <p class="hero-lead">
             A zero-dependency, provenance-aware analytics engine and Model Context Protocol server bridging real-time USGS, GDACS, Open-Meteo, OCHA HDX/COD-AB, and OpenStreetMap feeds into GEM/HAZUS fragility modeling, humanitarian severity scoring, and governed emergency alerts.
           </p>
+          <a class="shadow-status-pill" href="./shadow-monitor.html" id="shadowStatusPill">
+            <span class="shadow-status-dot"></span>
+            <span id="shadowStatusText">Shadow Monitor · 3h Automated Feed →</span>
+          </a>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#quickstart" id="ctaQuickstart">Start in 60 Seconds</a>
-            <a class="btn btn-outline" href="./docs/presentation/gis-map-presentation.html" id="ctaGis">Launch Offline GIS Map</a>
+            <a class="btn btn-primary" href="./shadow-monitor.html" id="ctaShadowMonitor">Live Shadow Monitor →</a>
+            <a class="btn btn-outline" href="#quickstart" id="ctaQuickstart">Start in 60 Seconds</a>
+            <a class="btn btn-outline" href="./docs/presentation/gis-map-presentation.html" id="ctaGis">Offline GIS Map</a>
             <a class="btn btn-outline" href="./docs/presentation/slides.html" id="ctaSlides">Slide Deck</a>
           </div>
           <div class="hero-meta">
@@ -1158,6 +1194,14 @@
         </div>
 
         <div class="demos-grid">
+          <a class="demo-card reveal" href="./shadow-monitor.html">
+            <div>
+              <h3>Live Shadow Monitor Observatory</h3>
+              <p>Rolling 7-day post-processed feed from the 3-hour GitHub Actions shadow monitor with Leaflet dark-canvas mapping, offline vector fallback, UNDRR HIP badges, and feed provenance.</p>
+            </div>
+            <span class="demo-link">Open Live Observatory →</span>
+          </a>
+
           <a class="demo-card reveal" href="./docs/presentation/gis-map-presentation.html">
             <div>
               <h3>Offline GIS Mapping Console</h3>
@@ -1199,12 +1243,13 @@
       </div>
       <div class="footer-cols">
         <div class="footer-col">
-          <h4>Documentation</h4>
+          <h4>Documentation &amp; Previews</h4>
           <ul>
+            <li><a href="./shadow-monitor.html">Live Shadow Monitor Observatory</a></li>
             <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/README.md">README</a></li>
             <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/docs/configuration.md">Configuration Guide</a></li>
             <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/docs/tool-inventory.md">Tool Inventory (40)</a></li>
-            <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/docs/skills-guide.md">Skills Guide (19)</a></li>
+            <li><a href="https://github.com/sindicatoesp/drr-agent-plugin/blob/main/docs/skills-guide.md">Skills Guide (20)</a></li>
           </ul>
         </div>
         <div class="footer-col">
@@ -1567,10 +1612,21 @@
           }
           hovered = found ? found.hz : null;
           if (found) {
-            tooltip.innerHTML =
-              '<div class="tt-code">' + found.hz.code + '</div>' +
-              '<div class="tt-title">' + found.hz.name + '</div>' +
-              '<div class="tt-meta">' + found.hz.region + '<br>' + found.hz.meta + '</div>';
+            while (tooltip.firstChild) tooltip.removeChild(tooltip.firstChild);
+            var ttCode = document.createElement("div");
+            ttCode.className = "tt-code";
+            ttCode.textContent = found.hz.code;
+            var ttTitle = document.createElement("div");
+            ttTitle.className = "tt-title";
+            ttTitle.textContent = found.hz.name;
+            var ttMeta = document.createElement("div");
+            ttMeta.className = "tt-meta";
+            ttMeta.appendChild(document.createTextNode(found.hz.region));
+            ttMeta.appendChild(document.createElement("br"));
+            ttMeta.appendChild(document.createTextNode(found.hz.meta));
+            tooltip.appendChild(ttCode);
+            tooltip.appendChild(ttTitle);
+            tooltip.appendChild(ttMeta);
             tooltip.style.left = Math.min(rect.width - 210, Math.max(10, found.x + 14)) + "px";
             tooltip.style.top = Math.max(10, found.y - 18) + "px";
             tooltip.classList.add("visible");
@@ -1879,6 +1935,38 @@
         }
       });
       renderQs("cli");
+
+      /* ---------------------------------------------------------------
+       * 6. Lightweight Live Shadow Monitor Status Pill (safe textContent)
+       * ------------------------------------------------------------- */
+      var shadowPill = document.getElementById("shadowStatusPill");
+      var shadowText = document.getElementById("shadowStatusText");
+      if (shadowPill && shadowText && typeof window.fetch === "function") {
+        window.fetch("./data/shadow-monitor/latest-summary.json", { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (s) {
+            if (!s || typeof s !== "object") return;
+            if (!s.completedAt) {
+              shadowPill.classList.add("stale");
+              shadowText.textContent = "Live Shadow Monitor · Awaiting First Run →";
+              return;
+            }
+            var total = (s.windowStats && typeof s.windowStats.totalEvents === "number") ? s.windowStats.totalEvents : null;
+            var ms = Date.parse(s.completedAt);
+            var ageHrs = Number.isFinite(ms) ? (Date.now() - ms) / 3600000 : null;
+            var staleHrs = Number(s.staleAfterHours || 6);
+            var timeStr = Number.isFinite(ms) ? new Date(ms).toISOString().slice(11, 16) + " UTC" : "recently";
+            if (ageHrs !== null && ageHrs > staleHrs) shadowPill.classList.add("stale");
+            if (total === 0) {
+              shadowText.textContent = "Live Shadow Monitor · 0 qualifying (7d) · Updated " + timeStr + " →";
+            } else if (total !== null) {
+              shadowText.textContent = "Live Shadow Monitor · " + total + " event" + (total === 1 ? "" : "s") + " (7d) · Updated " + timeStr + " →";
+            } else {
+              shadowText.textContent = "Live Shadow Monitor · Updated " + timeStr + " →";
+            }
+          })
+          .catch(function () { /* keep static fallback label */ });
+      }
     })();
   </script>
 </body>

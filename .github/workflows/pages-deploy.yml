@@ -1,0 +1,65 @@
+name: Deploy GitHub Pages Site
+
+# Option A (Zero Automated Commits):
+# Publishes static site updates when `main` changes while preserving the latest
+# live `data/shadow-monitor/{latest.geojson,latest-summary.json}` snapshot.
+# Requires Settings -> Pages -> Source set to "GitHub Actions".
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Assemble & Deploy GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+
+      - name: Preserve Live Shadow Monitor Feed (If Published)
+        run: |
+          mkdir -p artifacts/shadow-feed
+          for f in latest.geojson latest-summary.json; do
+            if curl -fsSL "https://sindicatoesp.github.io/drr-agent-plugin/data/shadow-monitor/${f}" -o "artifacts/shadow-feed/${f}"; then
+              node -e "const fs=require('fs'); const raw=fs.readFileSync('artifacts/shadow-feed/${f}','utf8').trim(); if(!raw.startsWith('{')) process.exit(1); JSON.parse(raw);" || rm -f "artifacts/shadow-feed/${f}"
+            else
+              rm -f "artifacts/shadow-feed/${f}"
+            fi
+          done
+
+      - name: Assemble Static GitHub Pages Site
+        run: |
+          node scripts/assemble-pages-site.js \
+            --out-dir _site \
+            --shadow-feed-dir artifacts/shadow-feed
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
